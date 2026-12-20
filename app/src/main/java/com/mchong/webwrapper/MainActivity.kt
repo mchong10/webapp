@@ -2,6 +2,7 @@ package com.mchong.webwrapper
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -17,8 +18,15 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.window.layout.WindowInfoTracker
+import androidx.window.layout.WindowMetricsCalculator
+import kotlinx.coroutines.launch
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.WebResponse
 
@@ -29,13 +37,18 @@ import org.mozilla.geckoview.WebResponse
  * Rotation / fold / unfold: this Activity declares `configChanges` in the manifest, so
  * Android does NOT recreate it when the screen changes. The GeckoSession simply keeps
  * running and GeckoView resizes to the new window. That is why there is no state saving
- * code here.
+ * code here. (FoldBridge separately tells the web page when the hinge is half-open.)
  */
 class MainActivity : ComponentActivity() {
 
     private lateinit var geckoView: GeckoView
     private lateinit var session: GeckoSession
     private lateinit var downloader: Downloader
+    private val foldBridge = FoldBridge()
+
+    // What the page was last loaded with, so onResume can tell when the switcher changed something.
+    private var loadedUrl: String? = null
+    private var loadedDesktop = false
 
     // True after a three-finger touch opened the switcher, until all fingers are lifted.
     private var swallowingTouches = false
@@ -88,19 +101,52 @@ class MainActivity : ComponentActivity() {
         }
         geckoView.setSession(session)
 
+        // No white flash: until the first page is painted, show black instead of Gecko's default white.
+        geckoView.coverUntilFirstPaint(Color.BLACK)
+        session.compositorController.clearColor = Color.BLACK
+
         onBackPressedDispatcher.addCallback(this, backCallback)
-        session.loadUri(SiteSettings.currentUrl(this))
+        applySiteSettings()
+
+        // Fold support for web pages.
+        foldBridge.install(runtime, session)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WindowInfoTracker.getOrCreate(this@MainActivity)
+                    .windowLayoutInfo(this@MainActivity)
+                    .collect { info ->
+                        val window = WindowMetricsCalculator.getOrCreate()
+                            .computeCurrentWindowMetrics(this@MainActivity).bounds
+                        foldBridge.onLayoutInfo(info, window)
+                    }
+            }
+        }
     }
 
     /**
-     * singleTask means that when the settings screen presses "Save" it starts MainActivity
-     * again, and Android delivers that here instead of creating a second copy.
+     * Coming back from the site switcher (or starting up): load the active site, in mobile or
+     * desktop mode, if either differs from what is showing. Does nothing otherwise, so returning
+     * from the file picker never reloads the page.
      */
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_LOAD_SAVED_URL, false)) {
-            session.loadUri(SiteSettings.currentUrl(this))
-        }
+    override fun onResume() {
+        super.onResume()
+        applySiteSettings()
+    }
+
+    private fun applySiteSettings() {
+        val url = SiteSettings.currentUrl(this)
+        val desktop = SiteSettings.desktopMode(this)
+        if (url == loadedUrl && desktop == loadedDesktop) return
+
+        val sameSite = url == loadedUrl
+        loadedUrl = url
+        loadedDesktop = desktop
+        // "Desktop mode" = ask for the desktop version of the site AND lay it out like a desktop window.
+        session.settings.userAgentMode =
+            if (desktop) GeckoSessionSettings.USER_AGENT_MODE_DESKTOP else GeckoSessionSettings.USER_AGENT_MODE_MOBILE
+        session.settings.viewportMode =
+            if (desktop) GeckoSessionSettings.VIEWPORT_MODE_DESKTOP else GeckoSessionSettings.VIEWPORT_MODE_MOBILE
+        if (sameSite) session.reload() else session.loadUri(url)
     }
 
     override fun onDestroy() {
@@ -263,7 +309,5 @@ class MainActivity : ComponentActivity() {
         /** Set to false to keep the status and navigation bars visible. */
         private const val HIDE_SYSTEM_BARS = true
 
-        /** Sent by SettingsActivity so we load the newly saved URL. */
-        const val EXTRA_LOAD_SAVED_URL = "load_saved_url"
     }
 }

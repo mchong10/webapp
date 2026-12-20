@@ -13,6 +13,9 @@ object UBlock {
     // uBlock Origin's permanent extension id (from its manifest).
     private const val EXTENSION_ID = "uBlock0@raymondhill.net"
 
+    // Our own built-in extension (see FoldBridge); never fetched from the internet.
+    private const val FOLD_EXTENSION_ID = "fold@webwrapper"
+
     // Mozilla's add-on site always redirects "latest" to the newest signed release.
     // GeckoView checks Mozilla's signature on the file before installing it.
     private const val XPI_URL =
@@ -22,7 +25,8 @@ object UBlock {
         val controller = runtime.webExtensionController
 
         // GeckoView asks this delegate "do you accept these permissions?" during install.
-        // We say yes ONLY for uBlock Origin; any other extension is refused.
+        // We say yes ONLY for uBlock Origin (and this app's own built-in fold bridge, in case
+        // GeckoView ever asks about it); any other extension is refused.
         controller.promptDelegate = object : WebExtensionController.PromptDelegate {
             override fun onInstallPromptRequest(
                 extension: WebExtension,
@@ -30,7 +34,8 @@ object UBlock {
                 origins: Array<String>,
                 dataCollectionPermissions: Array<String>,
             ): GeckoResult<WebExtension.PermissionPromptResponse>? {
-                val accept = extension.id == EXTENSION_ID
+                val accept = extension.id == EXTENSION_ID ||
+                    (extension.isBuiltIn && extension.id == FOLD_EXTENSION_ID)
                 Log.i(TAG, "Install prompt for ${extension.id}: ${if (accept) "accepted" else "denied"}")
                 return GeckoResult.fromValue(
                     // (permissions granted, allowed in private tabs, share technical data)
