@@ -18,14 +18,19 @@ ordinary Views: one module, one main Activity.
 - **Edge-to-edge:** the page fills the whole screen, behind the camera cutout, with the status and
   navigation bars hidden (swipe from an edge to peek at them). To keep the bars visible, set
   `HIDE_SYSTEM_BARS = false` in `MainActivity.kt`.
+- **Cookies and site data are kept** between launches (logins, site options, local storage). Sites'
+  "session" cookies, which have no expiry date, are dropped when the engine shuts down, as in any browser.
+- **Desktop mode:** a switch on the switcher screen asks every site for its desktop layout.
+- **Black while loading** (no white flash), and the engine starts as early as possible.
+- **Fold-aware pages:** see [Half-open fold support](#half-open-fold-support-for-web-pages).
 - **Site switcher (hidden until needed):** touch the screen with **three fingers at once**, or long-press
   the launcher icon and choose "Change site". Type an address and Save to add and switch to it, tap a
-  saved site to switch, tap the X to remove one, or "Reset to default" for the build-time address.
+  saved site to switch, tap the X to remove one (including the built-in default, once another site is
+  saved), or "Reset to default" for the build-time address and to bring the default back.
   The active site overrides `defaultUrl`.
 - **Material 3 Expressive** styling on the switcher screen, with Android 12+ dynamic colour accents.
   In dark mode the surfaces are pure black (OLED); the black list is in `values-night/themes.xml`
   and `ThemeOverlay.WebWrapper.Oled`. Follows the system light/dark setting.
-- **Launcher icon matches the site** (made at build time, see [Launcher icon](#launcher-icon)).
 
 ## Requirements
 
@@ -73,18 +78,27 @@ Example: `./gradlew assembleRelease -PdefaultUrl=https://news.ycombinator.com -P
 The package name is `com.mchong.webwrapper`. If you change it, also change `targetPackage`
 and `targetClass` in `app/src/main/res/xml/shortcuts.xml`.
 
-## Launcher icon
+## Half-open fold support for web pages
 
-Android can't change an installed app's icon while it runs, so the icon is generated when you build,
-from `defaultUrl`. The build looks for, in order:
+Firefox's engine (Gecko) has no Device Posture API, no Viewport Segments API and no `device-posture`
+media query, so on its own a page cannot tell that the Pixel Fold is half-open. Chrome can.
+To bridge that, the app ships a tiny built-in extension (`app/src/main/assets/fold/`) fed by Jetpack
+WindowManager (`FoldBridge.kt`). In every page it provides:
 
-1. `app/site-icon.png` if you add one (a square PNG, ideally 512x512). Use this when the site's own icon is poor.
-2. The icon the website advertises (`apple-touch-icon`, then `<link rel="icon">`; PNG/JPEG only, at least 48 px).
-3. A plain globe, if neither is found or the site can't be reached.
+| What | Value |
+|---|---|
+| `navigator.devicePosture.type` | `"continuous"` or `"folded"` (half-open), same as Chrome |
+| `navigator.devicePosture` `change` event | fires when the posture changes |
+| `navigator.devicePosture.posture` | extra: `"none"`, `"flat"`, `"tabletop"` (hinge left-right) or `"book"` (hinge top-bottom) |
+| `visualViewport.segments` | two `DOMRect`s (the two screen halves) when the hinge splits the screen, else `null` |
+| CSS variables on `<html>` | `--fold-posture`, `--fold-orientation`, `--fold-left/top/right/bottom/width/height` |
 
-The icon's background colour comes from the icon's corner, or the site's `theme-color`, or white.
-Skip the download with `-PfetchIcon=false`. The icon does not change when you switch sites inside the app.
-The build prints which icon it used (`Site icon: ...`).
+A site only benefits if its own code uses these, so a site that already supports Chrome's
+`navigator.devicePosture` or `visualViewport.segments` works as-is, and your own site can read the CSS
+variables. **Not** provided: the CSS `device-posture` media query and `env(fold-*)` / `env(viewport-segment-*)`.
+
+Quick check on the Fold: open any page, then in a remote-debugging console (`about:debugging` from Firefox
+on a computer) read `navigator.devicePosture.posture` while the phone is half-open.
 
 ## Signing
 
@@ -179,6 +193,7 @@ app/src/main/java/com/mchong/webwrapper/
   Downloader.kt             saves downloads to the Downloads folder
   SiteSettings.kt           saved URL vs BuildConfig default, URL validation
   SettingsActivity.kt       the "Change site" screen (Material 3 Expressive widgets)
+  FoldBridge.kt             sends hinge/posture to pages via a built-in extension (assets/fold/)
 ```
 
 **Rotation and fold/unfold.** `MainActivity` lists `configChanges` in the manifest, which tells Android
@@ -192,6 +207,8 @@ here.
 ## Known limits (v1)
 
 - Web pages choose their own background; OLED black applies to the app's own screens and to pages that support dark mode.
+- Fold support and the cookie/loading changes were written without being able to run GeckoView in the build
+  environment. Please check them on the device (see the fold quick check above).
 - On the very first launch the first page may finish loading before uBlock Origin is installed; later loads are filtered.
 - Camera, microphone and location requests from pages are not wired up and will be denied; JavaScript `alert()` / `confirm()` dialogs are not shown.
 - Links that bounce through another domain (for example a "Sign in with ..." flow) open in your browser, as requested.

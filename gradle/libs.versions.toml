@@ -9,11 +9,14 @@ androidxCore = "1.20.0"
 androidxActivity = "1.13.1"
 # Material 3 Expressive themes and widgets (stable since 1.14.0).
 material = "1.14.0"
+# Jetpack WindowManager: tells us when the Pixel Fold is half-open and where the hinge is.
+androidxWindow = "1.5.1"
 
 [libraries]
 geckoview = { group = "org.mozilla.geckoview", name = "geckoview", version.ref = "geckoview" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
 androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "androidxActivity" }
+androidx-window = { group = "androidx.window", name = "window", version.ref = "androidxWindow" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 
 [plugins]

@@ -1,0 +1,109 @@
+package com.mchong.webwrapper
+
+import android.graphics.Rect
+import android.util.Log
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowLayoutInfo
+import org.json.JSONObject
+import org.mozilla.geckoview.GeckoResult
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.WebExtension
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * Tells web pages about the foldable's hinge.
+ *
+ * GeckoView has no Device Posture / Viewport Segments support, so pages normally can't see that
+ * a Pixel Fold is half-open. This class:
+ *  1. installs a tiny built-in extension (app/src/main/assets/fold/) that runs in every page,
+ *  2. receives its connection (a "port") per page, and
+ *  3. pushes the current fold state to each page whenever it changes.
+ * The extension's fold.js turns that into navigator.devicePosture, visualViewport.segments and
+ * CSS variables. See the comments at the top of fold.js for exactly what pages get.
+ */
+class FoldBridge {
+    private val ports = CopyOnWriteArrayList<WebExtension.Port>()
+    private var state: JSONObject = describe(null, Rect())
+
+    private val delegate = object : WebExtension.MessageDelegate {
+        /** A page's script just connected: remember it and tell it the current state. */
+        override fun onConnect(port: WebExtension.Port) {
+            ports.add(port)
+            port.setDelegate(object : WebExtension.PortDelegate {
+                override fun onDisconnect(port: WebExtension.Port) {
+                    ports.remove(port)
+                }
+            })
+            port.postMessage(state)
+        }
+    }
+
+    /** Installs the built-in extension (if needed) and listens for its pages on [session]. */
+    fun install(runtime: GeckoRuntime, session: GeckoSession) {
+        runtime.webExtensionController.ensureBuiltIn(EXTENSION_URI, EXTENSION_ID).accept(
+            { extension ->
+                if (extension != null) {
+                    session.webExtensionController.setMessageDelegate(extension, delegate, APP_NAME)
+                }
+            },
+            { error -> Log.e(TAG, "Could not install the fold bridge", error) },
+        )
+    }
+
+    /** Call whenever the window's fold information changes. [window] is the window's size. */
+    fun onLayoutInfo(info: WindowLayoutInfo, window: Rect) {
+        val fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+        state = describe(fold, window)
+        for (port in ports) {
+            try {
+                port.postMessage(state)
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not reach a page", e)
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "FoldBridge"
+        const val EXTENSION_URI = "resource://android/assets/fold/"
+        const val EXTENSION_ID = "fold@webwrapper"
+        // Must match the name passed to connectNative() in fold.js.
+        const val APP_NAME = "webwrapperFold"
+
+        /**
+         * Builds the message sent to pages. The hinge is given as fractions (0..1) of the window
+         * so the page can multiply by its own CSS-pixel size, whatever zoom or desktop mode.
+         */
+        fun describe(fold: FoldingFeature?, window: Rect): JSONObject {
+            val halfOpened = fold?.state == FoldingFeature.State.HALF_OPENED
+            val horizontal = fold?.orientation == FoldingFeature.Orientation.HORIZONTAL
+            val posture = when {
+                fold == null -> "none"
+                !halfOpened -> "flat"
+                horizontal -> "tabletop" // hinge runs left-right: top half / bottom half
+                else -> "book"           // hinge runs top-bottom: left half / right half
+            }
+            val json = JSONObject()
+                .put("type", if (halfOpened) "folded" else "continuous")
+                .put("posture", posture)
+                .put("orientation", when {
+                    fold == null -> "none"
+                    horizontal -> "horizontal"
+                    else -> "vertical"
+                })
+                .put("separating", fold?.isSeparating == true)
+            if (fold != null && window.width() > 0 && window.height() > 0) {
+                val b = fold.bounds
+                json.put("hinge", JSONObject()
+                    .put("left", (b.left - window.left).toDouble() / window.width())
+                    .put("top", (b.top - window.top).toDouble() / window.height())
+                    .put("right", (b.right - window.left).toDouble() / window.width())
+                    .put("bottom", (b.bottom - window.top).toDouble() / window.height()))
+            } else {
+                json.put("hinge", JSONObject.NULL)
+            }
+            return json
+        }
+    }
+}
