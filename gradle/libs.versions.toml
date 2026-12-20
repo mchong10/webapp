@@ -1,0 +1,20 @@
+# Central place for every version. Change a version here and it applies everywhere.
+# All versions are pinned exactly (no "+" or "latest") so builds are reproducible.
+[versions]
+agp = "9.5.3"
+kotlin = "2.5.0"
+# GeckoView from https://maven.mozilla.org/maven2/ (looked up 2026-12-20).
+geckoview = "162.0.20261214154921"
+androidxCore = "1.20.0"
+androidxActivity = "1.13.1"
+
+[libraries]
+geckoview = { group = "org.mozilla.geckoview", name = "geckoview", version.ref = "geckoview" }
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
+androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "androidxActivity" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# AGP 9 has Kotlin built in, so this plugin is NOT applied to the app module.
+# We declare it only in the root build file to pin the Kotlin version used.
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
