@@ -14,6 +14,7 @@ import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 
@@ -53,22 +54,35 @@ class SettingsActivity : ComponentActivity() {
         urlInput.doAfterTextChanged { urlLayout.error = null } // clear the error once they edit
         sitesContainer = findViewById(R.id.sites_container)
 
+        // Desktop mode applies as soon as you return to the page (MainActivity checks on resume).
+        findViewById<MaterialSwitch>(R.id.desktop_switch).apply {
+            isChecked = SiteSettings.desktopMode(this@SettingsActivity)
+            setOnCheckedChangeListener { _, checked ->
+                SiteSettings.setDesktopMode(this@SettingsActivity, checked)
+            }
+        }
+
         findViewById<MaterialButton>(R.id.save_button).setOnClickListener { save() }
         findViewById<MaterialButton>(R.id.reset_button).setOnClickListener { reset() }
         showSites()
     }
 
-    /** Rebuilds the list: the default site first, then the saved ones. */
+    /** Rebuilds the list: the built-in default (unless removed), then the saved sites. */
     private fun showSites() {
         sitesContainer.removeAllViews()
         val inflater = LayoutInflater.from(this)
+        val saved = SiteSettings.savedSites(this)
 
-        // The built-in default can be switched to but not deleted.
-        addRow(inflater, BuildConfig.DEFAULT_URL, getString(R.string.settings_default_site, BuildConfig.DEFAULT_URL),
-            deletable = false) { reset() }
-
-        for (url in SiteSettings.savedSites(this)) {
-            addRow(inflater, url, url, deletable = true) { switchTo(url) }
+        if (!SiteSettings.isDefaultHidden(this)) {
+            // The default can only be removed once another site is saved to replace it.
+            addRow(inflater, BuildConfig.DEFAULT_URL,
+                getString(R.string.settings_default_site, BuildConfig.DEFAULT_URL),
+                deletable = saved.isNotEmpty(),
+                onDelete = { SiteSettings.hideDefault(this) }) { reset() }
+        }
+        for (url in saved) {
+            addRow(inflater, url, url, deletable = true,
+                onDelete = { SiteSettings.remove(this, url) }) { switchTo(url) }
         }
     }
 
@@ -77,6 +91,7 @@ class SettingsActivity : ComponentActivity() {
         url: String,
         label: String,
         deletable: Boolean,
+        onDelete: () -> Unit,
         onPick: () -> Unit,
     ) {
         val row = inflater.inflate(R.layout.site_row, sitesContainer, false)
@@ -97,8 +112,8 @@ class SettingsActivity : ComponentActivity() {
         val delete = row.findViewById<MaterialButton>(R.id.site_delete)
         if (deletable) {
             delete.setOnClickListener {
-                SiteSettings.remove(this, url)
-                showSites()
+                onDelete()
+                showSites() // MainActivity notices a changed active site when you go back to it
             }
         } else {
             delete.visibility = View.GONE
@@ -125,11 +140,10 @@ class SettingsActivity : ComponentActivity() {
         openMainAndLoad()
     }
 
-    /** Go back to the web view and make it load whatever URL is now active. */
+    /** Go back to the web view; it loads whatever site is now active when it resumes. */
     private fun openMainAndLoad() {
         startActivity(
             Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_LOAD_SAVED_URL, true)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
         finish()

@@ -11,21 +11,33 @@ import android.net.Uri
  */
 object SiteSettings {
     private const val PREFS_NAME = "site_settings"
-    private const val KEY_URL = "url"          // the active site (absent = use the default)
-    private const val KEY_SAVED = "saved_urls" // previously used sites, newest first, one per line
+    private const val KEY_URL = "url"                    // the active site (absent = use the default)
+    private const val KEY_SAVED = "saved_urls"           // previously used sites, newest first, one per line
+    private const val KEY_DEFAULT_HIDDEN = "default_hidden" // the built-in default was removed from the list
+    private const val KEY_DESKTOP = "desktop_mode"       // ask sites for their desktop version
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    /** The URL to load right now. */
-    fun currentUrl(context: Context): String =
-        prefs(context).getString(KEY_URL, null) ?: BuildConfig.DEFAULT_URL
+    /**
+     * The URL to load right now: the one you picked, otherwise (if you removed the built-in
+     * default) your newest saved site, otherwise the build-time default.
+     */
+    fun currentUrl(context: Context): String {
+        prefs(context).getString(KEY_URL, null)?.let { return it }
+        if (isDefaultHidden(context)) savedSites(context).firstOrNull()?.let { return it }
+        return BuildConfig.DEFAULT_URL
+    }
 
     /** Sites you have saved before (does not include the build-time default). */
     fun savedSites(context: Context): List<String> =
         prefs(context).getString(KEY_SAVED, null)
             ?.split('\n')?.filter { it.isNotBlank() }
             ?: emptyList()
+
+    /** True once the build-time default has been removed from the list. */
+    fun isDefaultHidden(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DEFAULT_HIDDEN, false)
 
     /** Makes [url] the active site and remembers it in the list (moved to the top). */
     fun save(context: Context, url: String) {
@@ -36,17 +48,43 @@ object SiteSettings {
             .apply()
     }
 
-    /** Removes [url] from the list. If it was the active site, falls back to the default. */
+    /**
+     * Removes [url] from the list. If it was the active site, the next one in line becomes
+     * active (see [currentUrl]). If that empties the list while the default is hidden, the
+     * default comes back so there is always something to show.
+     */
     fun remove(context: Context, url: String) {
-        val editor = prefs(context).edit()
-            .putString(KEY_SAVED, savedSites(context).filter { it != url }.joinToString("\n"))
+        val remaining = savedSites(context).filter { it != url }
+        val editor = prefs(context).edit().putString(KEY_SAVED, remaining.joinToString("\n"))
         if (prefs(context).getString(KEY_URL, null) == url) editor.remove(KEY_URL)
+        if (remaining.isEmpty()) editor.putBoolean(KEY_DEFAULT_HIDDEN, false)
         editor.apply()
     }
 
-    /** Use the build-time default again (the saved list is kept). */
+    /**
+     * Removes the built-in default (for example example.com) from the list. Only allowed when
+     * another site is saved to take its place; returns false otherwise.
+     */
+    fun hideDefault(context: Context): Boolean {
+        val saved = savedSites(context)
+        if (saved.isEmpty()) return false
+        val editor = prefs(context).edit().putBoolean(KEY_DEFAULT_HIDDEN, true)
+        // If the default was the active site, switch to the newest saved one.
+        if (prefs(context).getString(KEY_URL, null) == null) editor.putString(KEY_URL, saved.first())
+        editor.apply()
+        return true
+    }
+
+    /** Go back to the build-time default (and show it in the list again). The saved list is kept. */
     fun reset(context: Context) {
-        prefs(context).edit().remove(KEY_URL).apply()
+        prefs(context).edit().remove(KEY_URL).putBoolean(KEY_DEFAULT_HIDDEN, false).apply()
+    }
+
+    /** Whether sites should be shown in their desktop layout instead of the mobile one. */
+    fun desktopMode(context: Context): Boolean = prefs(context).getBoolean(KEY_DESKTOP, false)
+
+    fun setDesktopMode(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DESKTOP, enabled).apply()
     }
 
     /**

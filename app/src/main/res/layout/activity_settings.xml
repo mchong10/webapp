@@ -43,10 +43,19 @@
         android:layout_marginTop="12dp"
         android:text="@string/settings_save" />
 
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/desktop_switch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:minHeight="48dp"
+        android:text="@string/settings_desktop_mode"
+        android:textAppearance="?attr/textAppearanceBodyLarge" />
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
+        android:layout_marginTop="8dp"
         android:layout_marginBottom="8dp"
         android:text="@string/settings_sites_title"
         android:textAppearance="?attr/textAppearanceTitleMedium"

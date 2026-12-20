@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Material 3 Expressive. Follows the system light/dark setting. In dark mode the
-         surfaces are pure black (OLED); see values-night/themes.xml. -->
-    <style name="Theme.WebWrapper" parent="Theme.Material3Expressive.DayNight.NoActionBar" />
+         surfaces are pure black (OLED); see values-night/themes.xml. The window itself is always
+         black so the page never flashes white while loading. -->
+    <style name="Theme.WebWrapper" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <!-- Black behind the page while it loads, in light mode too (no white flash). -->
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
 
     <!-- The pure-black surface colours, as an overlay. WebWrapperApp applies this on top of
          Android 12+ "dynamic color" in dark mode, so accents follow your wallpaper while
