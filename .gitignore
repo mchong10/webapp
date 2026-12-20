@@ -19,3 +19,4 @@ keystore.properties
 
 # OS junk
 .DS_Store
+*.apk

@@ -2,8 +2,11 @@ package com.mchong.webwrapper
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -11,12 +14,18 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 /**
- * The "Change site" screen, opened from the launcher icon's long-press shortcut.
- * One text field, Save and Reset to default.
+ * The "Change site" screen: a site switcher.
+ * Reached from the launcher icon's long-press shortcut and from the small button in the
+ * corner of the main screen.
+ *
+ *  - Type an address and press Save to add it and switch to it.
+ *  - Tap a site in the list to switch to it, or the X to remove it.
+ *  - "Reset to default" goes back to the address built into the app.
  */
 class SettingsActivity : ComponentActivity() {
 
     private lateinit var urlInput: EditText
+    private lateinit var sitesContainer: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,11 +44,53 @@ class SettingsActivity : ComponentActivity() {
 
         urlInput = findViewById(R.id.url_input)
         urlInput.setText(SiteSettings.currentUrl(this))
-        findViewById<TextView>(R.id.default_url_label).text =
-            getString(R.string.settings_current_default, BuildConfig.DEFAULT_URL)
+        sitesContainer = findViewById(R.id.sites_container)
 
         findViewById<Button>(R.id.save_button).setOnClickListener { save() }
         findViewById<Button>(R.id.reset_button).setOnClickListener { reset() }
+        showSites()
+    }
+
+    /** Rebuilds the list: the default site first, then the saved ones. */
+    private fun showSites() {
+        sitesContainer.removeAllViews()
+        val inflater = LayoutInflater.from(this)
+
+        // The built-in default can be switched to but not deleted.
+        addRow(inflater, BuildConfig.DEFAULT_URL, getString(R.string.settings_default_site, BuildConfig.DEFAULT_URL),
+            deletable = false) { reset() }
+
+        for (url in SiteSettings.savedSites(this)) {
+            addRow(inflater, url, url, deletable = true) { switchTo(url) }
+        }
+    }
+
+    private fun addRow(
+        inflater: LayoutInflater,
+        url: String,
+        label: String,
+        deletable: Boolean,
+        onPick: () -> Unit,
+    ) {
+        val row = inflater.inflate(R.layout.site_row, sitesContainer, false)
+        row.findViewById<TextView>(R.id.site_url).apply {
+            text = label
+            // Make the active site stand out.
+            if (url == SiteSettings.currentUrl(this@SettingsActivity)) {
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }
+            setOnClickListener { onPick() }
+        }
+        val delete = row.findViewById<ImageButton>(R.id.site_delete)
+        if (deletable) {
+            delete.setOnClickListener {
+                SiteSettings.remove(this, url)
+                showSites()
+            }
+        } else {
+            delete.visibility = android.view.View.INVISIBLE
+        }
+        sitesContainer.addView(row)
     }
 
     private fun save() {
@@ -48,6 +99,10 @@ class SettingsActivity : ComponentActivity() {
             urlInput.error = getString(R.string.settings_invalid_url)
             return
         }
+        switchTo(url)
+    }
+
+    private fun switchTo(url: String) {
         SiteSettings.save(this, url)
         openMainAndLoad()
     }
@@ -57,7 +112,7 @@ class SettingsActivity : ComponentActivity() {
         openMainAndLoad()
     }
 
-    /** Go back to the web view and make it load whatever URL is now saved. */
+    /** Go back to the web view and make it load whatever URL is now active. */
     private fun openMainAndLoad() {
         startActivity(
             Intent(this, MainActivity::class.java)

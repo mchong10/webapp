@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var geckoView: GeckoView
     private lateinit var session: GeckoSession
     private lateinit var downloader: Downloader
+    private lateinit var switchSiteButton: View
 
     // State used to decide whether the system Back button is ours to handle.
     private var canGoBack = false
@@ -60,6 +61,10 @@ class MainActivity : ComponentActivity() {
         geckoView = findViewById(R.id.gecko_view)
         applyWindowInsets(findViewById(R.id.root))
         downloader = Downloader(this)
+        switchSiteButton = findViewById(R.id.switch_site_button)
+        switchSiteButton.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
 
         val app = application as WebWrapperApp
         val runtime = app.runtime
@@ -140,6 +145,7 @@ class MainActivity : ComponentActivity() {
     private val pageContentDelegate = object : GeckoSession.ContentDelegate {
         override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
             isFullScreen = fullScreen
+            switchSiteButton.visibility = if (fullScreen) View.GONE else View.VISIBLE
             setSystemBarsVisible(!fullScreen)
             updateBackCallback()
         }

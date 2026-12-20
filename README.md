@@ -15,8 +15,11 @@ ordinary Views: one module, one main Activity.
   in your default browser. `mailto:`, `tel:` and similar go to the app that handles them.
 - Survives rotation and fold/unfold without reloading (see [How it works](#how-it-works)).
 - Downloads save to the Downloads folder; `<input type="file">` uploads open the system picker.
-- **Change site:** long-press the launcher icon, then "Change site". Type an address, Save. The saved
-  address overrides the build default; "Reset to default" removes it.
+- **Site switcher:** open it from the long-press launcher shortcut ("Change site") or the small faint
+  button in the bottom-left corner of the page. Type an address and Save to add and switch to it, tap a
+  saved site to switch, tap the X to remove one, or "Reset to default" for the build-time address.
+  The active site overrides `defaultUrl`. To remove the corner button, delete `switch_site_button` from
+  `activity_main.xml` and its use in `MainActivity.kt`; the launcher shortcut keeps working.
 
 ## Requirements
 

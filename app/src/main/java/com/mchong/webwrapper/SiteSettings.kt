@@ -4,14 +4,15 @@ import android.content.Context
 import android.net.Uri
 
 /**
- * Remembers which website the app should show.
+ * Remembers which website the app shows, and the list of sites you have used before.
  *
- * Order of precedence: a URL saved on the "Change site" screen, otherwise the
+ * Which URL is active: the one picked on the "Change site" screen, otherwise the
  * `defaultUrl` baked in at build time (BuildConfig.DEFAULT_URL).
  */
 object SiteSettings {
     private const val PREFS_NAME = "site_settings"
-    private const val KEY_URL = "url"
+    private const val KEY_URL = "url"          // the active site (absent = use the default)
+    private const val KEY_SAVED = "saved_urls" // previously used sites, newest first, one per line
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -20,11 +21,30 @@ object SiteSettings {
     fun currentUrl(context: Context): String =
         prefs(context).getString(KEY_URL, null) ?: BuildConfig.DEFAULT_URL
 
+    /** Sites you have saved before (does not include the build-time default). */
+    fun savedSites(context: Context): List<String> =
+        prefs(context).getString(KEY_SAVED, null)
+            ?.split('\n')?.filter { it.isNotBlank() }
+            ?: emptyList()
+
+    /** Makes [url] the active site and remembers it in the list (moved to the top). */
     fun save(context: Context, url: String) {
-        prefs(context).edit().putString(KEY_URL, url).apply()
+        val list = listOf(url) + savedSites(context).filter { it != url }
+        prefs(context).edit()
+            .putString(KEY_URL, url)
+            .putString(KEY_SAVED, list.joinToString("\n"))
+            .apply()
     }
 
-    /** Forget the saved URL so the build-time default applies again. */
+    /** Removes [url] from the list. If it was the active site, falls back to the default. */
+    fun remove(context: Context, url: String) {
+        val editor = prefs(context).edit()
+            .putString(KEY_SAVED, savedSites(context).filter { it != url }.joinToString("\n"))
+        if (prefs(context).getString(KEY_URL, null) == url) editor.remove(KEY_URL)
+        editor.apply()
+    }
+
+    /** Use the build-time default again (the saved list is kept). */
     fun reset(context: Context) {
         prefs(context).edit().remove(KEY_URL).apply()
     }
