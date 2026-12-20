@@ -9,7 +9,6 @@
     <string name="settings_sites_title">Your sites (tap to switch)</string>
     <string name="settings_default_site">%1$s (default)</string>
     <string name="settings_delete_site">Remove from list</string>
-    <string name="switch_site_button">Switch site</string>
     <string name="settings_save">Save</string>
     <string name="settings_reset">Reset to default</string>
     <string name="settings_invalid_url">Enter a valid http or https address</string>

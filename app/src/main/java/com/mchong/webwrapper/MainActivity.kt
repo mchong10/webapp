@@ -3,8 +3,12 @@ package com.mchong.webwrapper
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -19,7 +23,8 @@ import org.mozilla.geckoview.GeckoView
 import org.mozilla.geckoview.WebResponse
 
 /**
- * The only screen: a full-screen GeckoView showing the site.
+ * The only screen: a full-screen GeckoView showing the site, edge to edge (status bar, navigation
+ * bar and camera cutout included). A three-finger touch opens the site switcher.
  *
  * Rotation / fold / unfold: this Activity declares `configChanges` in the manifest, so
  * Android does NOT recreate it when the screen changes. The GeckoSession simply keeps
@@ -31,7 +36,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var geckoView: GeckoView
     private lateinit var session: GeckoSession
     private lateinit var downloader: Downloader
-    private lateinit var switchSiteButton: View
+
+    // True after a three-finger touch opened the switcher, until all fingers are lifted.
+    private var swallowingTouches = false
 
     // State used to decide whether the system Back button is ours to handle.
     private var canGoBack = false
@@ -57,14 +64,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        drawIntoCameraCutout()
         setContentView(R.layout.activity_main)
         geckoView = findViewById(R.id.gecko_view)
         applyWindowInsets(findViewById(R.id.root))
         downloader = Downloader(this)
-        switchSiteButton = findViewById(R.id.switch_site_button)
-        switchSiteButton.setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
 
         val app = application as WebWrapperApp
         val runtime = app.runtime
@@ -112,32 +116,80 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Since Android 15 the app draws behind the status bar and navigation bar. Pad the
-     * root view by those bars (plus the camera cutout and the keyboard), so the page
-     * isn't covered. This runs again automatically when the fold state changes.
-     * In fullscreen video the bars are hidden, so the padding disappears too.
+     * Let the page draw into the camera cutout area too (in every orientation), so there is no
+     * black band around the camera hole.
+     */
+    private fun drawIntoCameraCutout() {
+        val mode = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            else -> return
+        }
+        window.attributes = window.attributes.apply { layoutInDisplayCutoutMode = mode }
+    }
+
+    /**
+     * The page fills the whole screen. The only inset we respect is the on-screen keyboard,
+     * so it doesn't cover the text field you are typing in.
      */
     private fun applyWindowInsets(root: View) {
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val types = WindowInsetsCompat.Type.systemBars() or
-                WindowInsetsCompat.Type.displayCutout() or
-                WindowInsetsCompat.Type.ime()
-            val bars = insets.getInsets(types)
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(0, 0, 0, keyboard.bottom)
             WindowInsetsCompat.CONSUMED
         }
     }
 
-    /** Hide/show the system bars for fullscreen video. */
-    private fun setSystemBarsVisible(visible: Boolean) {
+    /**
+     * Hides the status bar and navigation bar (swipe from the screen edge to show them
+     * briefly). Set HIDE_SYSTEM_BARS to false to keep them visible. They are always hidden
+     * during fullscreen video.
+     */
+    private fun updateSystemBars() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        if (visible) {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-        } else {
+        if (HIDE_SYSTEM_BARS || isFullScreen) {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    // Android can show the bars again (after the keyboard, a dialog, ...), so hide them again
+    // whenever the window regains focus.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) updateSystemBars()
+    }
+
+    /**
+     * Hidden site switcher: touch the screen with THREE fingers at once.
+     * We look at touches before GeckoView does. When the third finger lands we cancel the
+     * touch for the page (so it doesn't start a pinch-zoom) and open the switcher.
+     */
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN -> if (ev.pointerCount == 3 && !swallowingTouches) {
+                swallowingTouches = true
+                val cancel = MotionEvent.obtain(ev)
+                cancel.action = MotionEvent.ACTION_CANCEL
+                super.dispatchTouchEvent(cancel) // tell the page the gesture was aborted
+                cancel.recycle()
+                window.decorView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                startActivity(Intent(this, SettingsActivity::class.java))
+                return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val wasSwallowing = swallowingTouches
+                swallowingTouches = false
+                if (wasSwallowing) return true
+            }
+        }
+        // Keep hiding the rest of that gesture from the page until every finger is lifted.
+        return if (swallowingTouches) true else super.dispatchTouchEvent(ev)
     }
 
     // ---- Page content: fullscreen video and downloads ----------------------------------
@@ -145,8 +197,7 @@ class MainActivity : ComponentActivity() {
     private val pageContentDelegate = object : GeckoSession.ContentDelegate {
         override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
             isFullScreen = fullScreen
-            switchSiteButton.visibility = if (fullScreen) View.GONE else View.VISIBLE
-            setSystemBarsVisible(!fullScreen)
+            updateSystemBars()
             updateBackCallback()
         }
 
@@ -209,6 +260,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Set to false to keep the status and navigation bars visible. */
+        private const val HIDE_SYSTEM_BARS = true
+
         /** Sent by SettingsActivity so we load the newly saved URL. */
         const val EXTRA_LOAD_SAVED_URL = "load_saved_url"
     }
