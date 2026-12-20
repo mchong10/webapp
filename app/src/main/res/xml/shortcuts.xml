@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static app shortcut: long-press the launcher icon -> "Change site".
+     targetPackage can't use ${applicationId} in a resource file, so it is written out;
+     keep it in sync with applicationId in app/build.gradle.kts. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="change_site"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_change_site"
+        android:shortcutLongLabel="@string/shortcut_change_site_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.mchong.webwrapper"
+            android:targetClass="com.mchong.webwrapper.SettingsActivity" />
+    </shortcut>
+</shortcuts>

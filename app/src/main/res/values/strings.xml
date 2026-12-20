@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- app_name is generated from the appName gradle property (see app/build.gradle.kts). -->
+    <string name="shortcut_change_site">Change site</string>
+    <string name="shortcut_change_site_long">Change the website this app opens</string>
+
+    <string name="settings_url_label">Website address</string>
+    <string name="settings_url_hint">https://example.com</string>
+    <string name="settings_current_default">Default: %1$s</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_reset">Reset to default</string>
+    <string name="settings_invalid_url">Enter a valid http or https address</string>
+
+    <string name="download_saved">Saved to Downloads: %1$s</string>
+    <string name="download_failed">Download failed</string>
+</resources>
