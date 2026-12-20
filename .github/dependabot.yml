@@ -1,0 +1,22 @@
+version: 2
+
+# GeckoView is not on Maven Central, so Dependabot needs to be told about
+# Mozilla's repository to notice new GeckoView releases.
+registries:
+  mozilla-maven:
+    type: maven-repository
+    url: https://maven.mozilla.org/maven2/
+
+updates:
+  - package-ecosystem: gradle
+    directory: "/"
+    registries:
+      - mozilla-maven
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
