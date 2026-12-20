@@ -15,11 +15,14 @@ ordinary Views: one module, one main Activity.
   in your default browser. `mailto:`, `tel:` and similar go to the app that handles them.
 - Survives rotation and fold/unfold without reloading (see [How it works](#how-it-works)).
 - Downloads save to the Downloads folder; `<input type="file">` uploads open the system picker.
-- **Site switcher:** open it from the long-press launcher shortcut ("Change site") or the small faint
-  button in the bottom-left corner of the page. Type an address and Save to add and switch to it, tap a
+- **Edge-to-edge:** the page fills the whole screen, behind the camera cutout, with the status and
+  navigation bars hidden (swipe from an edge to peek at them). To keep the bars visible, set
+  `HIDE_SYSTEM_BARS = false` in `MainActivity.kt`.
+- **Site switcher (hidden until needed):** touch the screen with **three fingers at once**, or long-press
+  the launcher icon and choose "Change site". Type an address and Save to add and switch to it, tap a
   saved site to switch, tap the X to remove one, or "Reset to default" for the build-time address.
-  The active site overrides `defaultUrl`. To remove the corner button, delete `switch_site_button` from
-  `activity_main.xml` and its use in `MainActivity.kt`; the launcher shortcut keeps working.
+  The active site overrides `defaultUrl`.
+- **Launcher icon matches the site** (made at build time, see [Launcher icon](#launcher-icon)).
 
 ## Requirements
 
@@ -66,6 +69,19 @@ Example: `./gradlew assembleRelease -PdefaultUrl=https://news.ycombinator.com -P
 
 The package name is `com.mchong.webwrapper`. If you change it, also change `targetPackage`
 and `targetClass` in `app/src/main/res/xml/shortcuts.xml`.
+
+## Launcher icon
+
+Android can't change an installed app's icon while it runs, so the icon is generated when you build,
+from `defaultUrl`. The build looks for, in order:
+
+1. `app/site-icon.png` if you add one (a square PNG, ideally 512x512). Use this when the site's own icon is poor.
+2. The icon the website advertises (`apple-touch-icon`, then `<link rel="icon">`; PNG/JPEG only, at least 48 px).
+3. A plain globe, if neither is found or the site can't be reached.
+
+The icon's background colour comes from the icon's corner, or the site's `theme-color`, or white.
+Skip the download with `-PfetchIcon=false`. The icon does not change when you switch sites inside the app.
+The build prints which icon it used (`Site icon: ...`).
 
 ## Signing
 
@@ -154,7 +170,7 @@ That is deliberate: it makes you look at each update.
 ```
 app/src/main/java/com/mchong/webwrapper/
   WebWrapperApp.kt          holds the single GeckoRuntime (the engine) for the whole app
-  MainActivity.kt           full-screen GeckoView, back button, insets, file picker, fullscreen video
+  MainActivity.kt           full-screen GeckoView, back button, 3-finger switcher gesture, file picker, video
   SiteNavigationDelegate.kt same-site vs external link routing, "can go back" state
   UBlock.kt                 first-launch uBlock Origin install + prompt handling
   Downloader.kt             saves downloads to the Downloads folder
@@ -166,7 +182,7 @@ app/src/main/java/com/mchong/webwrapper/
 "I handle screen changes myself". The Activity is therefore never destroyed when you rotate or fold, so the
 `GeckoSession` (and the page you are on) just keeps running while GeckoView resizes. The alternative
 (keeping the session in a `ViewModel` and recreating the Activity) works too but needs more code for no gain
-here. The window insets (status/navigation bars, camera cutout, keyboard) are re-applied on every size change.
+here.
 
 **Closing the app** (Back with no history) closes the session; the next launch loads the start page fresh.
 
