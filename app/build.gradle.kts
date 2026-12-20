@@ -268,4 +268,5 @@ dependencies {
     implementation(libs.geckoview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.ktx)
+    implementation(libs.material)
 }

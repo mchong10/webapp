@@ -3,15 +3,19 @@ package com.mchong.webwrapper
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.widget.Button
-import android.widget.EditText
-import android.widget.ImageButton
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.widget.doAfterTextChanged
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 
 /**
  * The "Change site" screen: a site switcher.
@@ -24,7 +28,8 @@ import androidx.core.view.WindowInsetsCompat
  */
 class SettingsActivity : ComponentActivity() {
 
-    private lateinit var urlInput: EditText
+    private lateinit var urlLayout: TextInputLayout
+    private lateinit var urlInput: TextInputEditText
     private lateinit var sitesContainer: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,12 +47,14 @@ class SettingsActivity : ComponentActivity() {
             WindowInsetsCompat.CONSUMED
         }
 
+        urlLayout = findViewById(R.id.url_layout)
         urlInput = findViewById(R.id.url_input)
         urlInput.setText(SiteSettings.currentUrl(this))
+        urlInput.doAfterTextChanged { urlLayout.error = null } // clear the error once they edit
         sitesContainer = findViewById(R.id.sites_container)
 
-        findViewById<Button>(R.id.save_button).setOnClickListener { save() }
-        findViewById<Button>(R.id.reset_button).setOnClickListener { reset() }
+        findViewById<MaterialButton>(R.id.save_button).setOnClickListener { save() }
+        findViewById<MaterialButton>(R.id.reset_button).setOnClickListener { reset() }
         showSites()
     }
 
@@ -73,22 +80,28 @@ class SettingsActivity : ComponentActivity() {
         onPick: () -> Unit,
     ) {
         val row = inflater.inflate(R.layout.site_row, sitesContainer, false)
-        row.findViewById<TextView>(R.id.site_url).apply {
-            text = label
-            // Make the active site stand out.
-            if (url == SiteSettings.currentUrl(this@SettingsActivity)) {
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-            }
-            setOnClickListener { onPick() }
+        val card = row as MaterialCardView
+        val text = row.findViewById<TextView>(R.id.site_url)
+        text.text = label
+
+        // Make the active site stand out with the theme's "secondary container" colours.
+        if (url == SiteSettings.currentUrl(this)) {
+            card.setCardBackgroundColor(
+                MaterialColors.getColor(card, com.google.android.material.R.attr.colorSecondaryContainer))
+            text.setTextColor(
+                MaterialColors.getColor(card, com.google.android.material.R.attr.colorOnSecondaryContainer))
+            text.setTypeface(text.typeface, android.graphics.Typeface.BOLD)
         }
-        val delete = row.findViewById<ImageButton>(R.id.site_delete)
+        card.setOnClickListener { onPick() }
+
+        val delete = row.findViewById<MaterialButton>(R.id.site_delete)
         if (deletable) {
             delete.setOnClickListener {
                 SiteSettings.remove(this, url)
                 showSites()
             }
         } else {
-            delete.visibility = android.view.View.INVISIBLE
+            delete.visibility = View.GONE
         }
         sitesContainer.addView(row)
     }
@@ -96,7 +109,7 @@ class SettingsActivity : ComponentActivity() {
     private fun save() {
         val url = SiteSettings.normalize(urlInput.text.toString())
         if (url == null) {
-            urlInput.error = getString(R.string.settings_invalid_url)
+            urlLayout.error = getString(R.string.settings_invalid_url)
             return
         }
         switchTo(url)

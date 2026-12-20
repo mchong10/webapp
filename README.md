@@ -22,6 +22,9 @@ ordinary Views: one module, one main Activity.
   the launcher icon and choose "Change site". Type an address and Save to add and switch to it, tap a
   saved site to switch, tap the X to remove one, or "Reset to default" for the build-time address.
   The active site overrides `defaultUrl`.
+- **Material 3 Expressive** styling on the switcher screen, with Android 12+ dynamic colour accents.
+  In dark mode the surfaces are pure black (OLED); the black list is in `values-night/themes.xml`
+  and `ThemeOverlay.WebWrapper.Oled`. Follows the system light/dark setting.
 - **Launcher icon matches the site** (made at build time, see [Launcher icon](#launcher-icon)).
 
 ## Requirements
@@ -169,13 +172,13 @@ That is deliberate: it makes you look at each update.
 
 ```
 app/src/main/java/com/mchong/webwrapper/
-  WebWrapperApp.kt          holds the single GeckoRuntime (the engine) for the whole app
+  WebWrapperApp.kt          holds the single GeckoRuntime (the engine); applies dynamic colour + OLED black
   MainActivity.kt           full-screen GeckoView, back button, 3-finger switcher gesture, file picker, video
   SiteNavigationDelegate.kt same-site vs external link routing, "can go back" state
   UBlock.kt                 first-launch uBlock Origin install + prompt handling
   Downloader.kt             saves downloads to the Downloads folder
   SiteSettings.kt           saved URL vs BuildConfig default, URL validation
-  SettingsActivity.kt       the "Change site" screen
+  SettingsActivity.kt       the "Change site" screen (Material 3 Expressive widgets)
 ```
 
 **Rotation and fold/unfold.** `MainActivity` lists `configChanges` in the manifest, which tells Android
@@ -188,6 +191,7 @@ here.
 
 ## Known limits (v1)
 
+- Web pages choose their own background; OLED black applies to the app's own screens and to pages that support dark mode.
 - On the very first launch the first page may finish loading before uBlock Origin is installed; later loads are filtered.
 - Camera, microphone and location requests from pages are not wired up and will be denied; JavaScript `alert()` / `confirm()` dialogs are not shown.
 - Links that bounce through another domain (for example a "Sign in with ..." flow) open in your browser, as requested.

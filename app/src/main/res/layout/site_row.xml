@@ -1,26 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One saved site: tap the text to switch to it, tap the X to delete it. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- One site: tap the card to switch to it, tap the X to remove it. The active site's card
+     is tinted from code (SettingsActivity.addRow). -->
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/site_card"
+    style="?attr/materialCardViewFilledStyle"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
+    android:layout_marginBottom="8dp"
+    android:clickable="true"
+    android:focusable="true">
 
-    <TextView
-        android:id="@+id/site_url"
-        android:layout_width="0dp"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:background="?android:attr/selectableItemBackground"
-        android:minHeight="48dp"
         android:gravity="center_vertical"
-        android:textAppearance="?android:attr/textAppearanceMedium" />
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="4dp">
 
-    <ImageButton
-        android:id="@+id/site_delete"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/settings_delete_site"
-        android:src="@android:drawable/ic_menu_close_clear_cancel" />
-</LinearLayout>
+        <TextView
+            android:id="@+id/site_url"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="middle"
+            android:minHeight="56dp"
+            android:gravity="center_vertical"
+            android:singleLine="true"
+            android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/site_delete"
+            style="@style/Widget.Material3Expressive.Button.IconButton.Standard"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/settings_delete_site"
+            app:icon="@drawable/ic_close" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

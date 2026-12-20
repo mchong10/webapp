@@ -1,6 +1,9 @@
 package com.mchong.webwrapper
 
 import android.app.Application
+import android.content.res.Configuration
+import com.google.android.material.color.DynamicColors
+import com.google.android.material.color.DynamicColorsOptions
 import org.mozilla.geckoview.GeckoRuntime
 
 /**
@@ -16,6 +19,23 @@ import org.mozilla.geckoview.GeckoRuntime
  * their own runtime, so we only create it when MainActivity first asks for it.
  */
 class WebWrapperApp : Application() {
+
+    override fun onCreate() {
+        super.onCreate()
+        // Android 12+: take accent colours from the wallpaper ("dynamic color"). In dark mode,
+        // put the pure-black OLED surfaces back on top, since dynamic color would otherwise
+        // replace them with dark greys.
+        DynamicColors.applyToActivitiesIfAvailable(
+            this,
+            DynamicColorsOptions.Builder()
+                .setOnAppliedCallback { activity ->
+                    val night = activity.resources.configuration.uiMode and
+                        Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+                    if (night) activity.theme.applyStyle(R.style.ThemeOverlay_WebWrapper_Oled, true)
+                }
+                .build(),
+        )
+    }
 
     val runtime: GeckoRuntime by lazy { GeckoRuntime.create(this) }
 

@@ -7,11 +7,14 @@ kotlin = "2.5.0"
 geckoview = "162.0.20261214154921"
 androidxCore = "1.20.0"
 androidxActivity = "1.13.1"
+# Material 3 Expressive themes and widgets (stable since 1.14.0).
+material = "1.14.0"
 
 [libraries]
 geckoview = { group = "org.mozilla.geckoview", name = "geckoview", version.ref = "geckoview" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "androidxCore" }
 androidx-activity-ktx = { group = "androidx.activity", name = "activity-ktx", version.ref = "androidxActivity" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
