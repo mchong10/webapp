@@ -2,6 +2,8 @@ package com.mchong.webwrapper
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
@@ -33,6 +35,12 @@ class SettingsActivity : ComponentActivity() {
     private lateinit var urlInput: TextInputEditText
     private lateinit var sitesContainer: LinearLayout
 
+    // The system file picker. We ask for several files at once so a page can bring its CSS/JS/images.
+    private val localFilePicker =
+        registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) importLocalFiles(uris)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -56,6 +64,10 @@ class SettingsActivity : ComponentActivity() {
 
         findViewById<MaterialButton>(R.id.save_button).setOnClickListener { save() }
         findViewById<MaterialButton>(R.id.reset_button).setOnClickListener { reset() }
+        findViewById<MaterialButton>(R.id.open_local_button).setOnClickListener {
+            Toast.makeText(this, R.string.local_pick_html, Toast.LENGTH_LONG).show()
+            localFilePicker.launch(arrayOf("*/*"))
+        }
         showSites()
     }
 
@@ -73,7 +85,7 @@ class SettingsActivity : ComponentActivity() {
                 onDelete = { SiteSettings.hideDefault(this) }) { reset() }
         }
         for (url in saved) {
-            addRow(inflater, url, url, deletable = true,
+            addRow(inflater, url, LocalFiles.label(url), deletable = true,
                 onDelete = { SiteSettings.remove(this, url) }) { switchTo(url) }
         }
     }
@@ -119,6 +131,17 @@ class SettingsActivity : ComponentActivity() {
             delete.visibility = View.GONE
         }
         sitesContainer.addView(row)
+    }
+
+    /** Copies the picked files into the app (off the main thread), then switches to the page. */
+    private fun importLocalFiles(uris: List<android.net.Uri>) {
+        Thread {
+            val url = try { LocalFiles.import(this, uris) } catch (e: Exception) { null }
+            runOnUiThread {
+                if (url == null) Toast.makeText(this, R.string.local_open_failed, Toast.LENGTH_LONG).show()
+                else switchTo(url)
+            }
+        }.start()
     }
 
     private fun save() {

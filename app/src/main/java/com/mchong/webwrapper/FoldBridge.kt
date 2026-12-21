@@ -31,9 +31,11 @@ class FoldBridge {
         /** A page's script just connected: remember it and tell it the current state. */
         override fun onConnect(port: WebExtension.Port) {
             ports.add(port)
+            Log.i(TAG, "Page connected: ${port.sender.url} (${ports.size} open)")
             port.setDelegate(object : WebExtension.PortDelegate {
                 override fun onDisconnect(port: WebExtension.Port) {
                     ports.remove(port)
+                    Log.i(TAG, "Page disconnected (${ports.size} open)")
                 }
             })
             port.postMessage(state)
@@ -65,6 +67,7 @@ class FoldBridge {
     fun onLayoutInfo(info: WindowLayoutInfo, window: Rect) {
         val fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
         state = describe(fold, window)
+        Log.i(TAG, "Fold state -> $state (${ports.size} pages)")
         for (port in ports) {
             try {
                 port.postMessage(state)

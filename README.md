@@ -25,6 +25,7 @@ ordinary Views: one module, one main Activity.
 - **Black while loading** (no white flash), and the engine starts as early as possible.
 - **Fold-aware pages:** see [Half-open fold support](#half-open-fold-support-for-web-pages).
 - The site field has an **X** to clear it.
+- **Local HTML files:** see [Opening a local HTML file](#opening-a-local-html-file).
 - **Site switcher (hidden until needed):** touch the screen with **three fingers at once**, or long-press
   the launcher icon and choose "Change site". Type an address and Save to add and switch to it, tap a
   saved site to switch, tap the X to remove one (including the built-in default, once another site is
@@ -80,6 +81,18 @@ Example: `./gradlew assembleRelease -PdefaultUrl=https://news.ycombinator.com -P
 The package name is `com.mchong.webwrapper`. If you change it, also change `targetPackage`
 and `targetClass` in `app/src/main/res/xml/shortcuts.xml`.
 
+## Opening a local HTML file
+
+Two ways, both copy the file into the app's private storage and show it from there:
+
+- In the site switcher, tap **Open local HTML file** and pick the `.html` file. If it uses other files (CSS, JavaScript,
+  images next to it), pick those at the same time so its relative links keep working.
+- In a file manager such as Files, tap the `.html` file and choose this app under "Open with".
+
+Imported pages appear in the site list as "Local file: name.html" (with their own Desktop-site checkbox) and are
+deleted from the app when you remove them from the list. Importing a file with the same name replaces the old copy.
+Links between imported pages work; other `file://` addresses are never loaded.
+
 ## Half-open fold support for web pages
 
 Firefox's engine (Gecko) has no Device Posture API, no Viewport Segments API and no `device-posture`
@@ -108,7 +121,11 @@ serve it from your computer and enter the address in the site switcher:
 cd docs && python3 -m http.server 8000      # then use http://<your-computer's-LAN-IP>:8000/fold-test.html
 ```
 
-Open the same page in Vivaldi to compare. The page-side script is tested in Chromium (stylesheet rewriting,
+Open the same page in Vivaldi to compare. You can also import `docs/fold-test.html` (or your own test file) with
+"Open local HTML file" above, with no server needed.
+
+To see whether pages are reaching the app's fold bridge, plug the phone in and run
+`adb logcat -s FoldBridge`: it logs `Page connected: <address>` for each page and `Fold state -> ...` for each change. The page-side script is tested in Chromium (stylesheet rewriting,
 `matchMedia`, events, segments); what can only be checked on the device is that GeckoView delivers the messages.
 The app waits (up to 4 s) for the extension to register before loading the first page, so even that page gets it.
 

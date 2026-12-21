@@ -60,6 +60,7 @@ object SiteSettings {
         if (remaining.isEmpty()) editor.putBoolean(KEY_DEFAULT_HIDDEN, false)
         editor.apply()
         setDesktop(context, url, false)
+        LocalFiles.delete(context, url) // no-op for normal websites
     }
 
     /**

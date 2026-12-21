@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.widget.Toast
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -113,6 +114,8 @@ class MainActivity : ComponentActivity() {
 
         onBackPressedDispatcher.addCallback(this, backCallback)
 
+        openSharedHtml(intent)
+
         // Fold support for web pages. The first page loads once the extension is ready, with a
         // timeout so a problem there can never leave you on a blank screen.
         foldBridge.install(runtime, session) { markEngineReady() }
@@ -128,6 +131,32 @@ class MainActivity : ComponentActivity() {
                     }
             }
         }
+    }
+
+    /** "Open with" from another app (for example the Files app) on a local .html file. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openSharedHtml(intent)
+    }
+
+    /**
+     * If we were started by "open this HTML file": copy it into the app (see LocalFiles), make it
+     * the active site and show it.
+     */
+    private fun openSharedHtml(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        Thread {
+            val url = try { LocalFiles.import(this, listOf(uri)) } catch (e: Exception) { null }
+            runOnUiThread {
+                if (url == null) {
+                    Toast.makeText(this, R.string.local_open_failed, Toast.LENGTH_LONG).show()
+                } else {
+                    SiteSettings.save(this, url)
+                    applySiteSettings()
+                }
+            }
+        }.start()
     }
 
     /**

@@ -10,6 +10,9 @@
     <string name="settings_default_site">%1$s (default)</string>
     <string name="settings_desktop_site">Desktop site</string>
     <string name="settings_clear">Clear</string>
+    <string name="settings_open_local">Open local HTML file</string>
+    <string name="local_pick_html">Pick an .html file (and the CSS, JS and images it uses)</string>
+    <string name="local_open_failed">Could not open that file</string>
     <string name="settings_delete_site">Remove from list</string>
     <string name="settings_save">Save</string>
     <string name="settings_reset">Reset to default</string>

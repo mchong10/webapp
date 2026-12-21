@@ -58,6 +58,8 @@ class SiteNavigationDelegate(
             "http", "https" -> SiteSettings.isSameSite(uri, SiteSettings.currentUrl(context))
             // Internal schemes the page uses for itself (e.g. downloads of generated files).
             "about", "blob", "data", "javascript" -> true
+            // Pages imported from the phone (see LocalFiles); no other file:// addresses.
+            "file" -> LocalFiles.isLocal(context, uri)
             // mailto:, tel:, market:, intent: ... belong to other apps.
             else -> false
         }
