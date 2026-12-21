@@ -144,7 +144,7 @@ git tag v1.0.0 && git push origin v1.0.0
 ### Installing and updating with Obtainium
 
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium) and tap **Add App**.
-2. Paste this repository's URL: `https://github.com/mchong10/webapp`.
+2. Paste this repository's URL: `https://github.com/mchong10/webwrapper`.
 3. Obtainium reads the GitHub Releases and finds the `.apk`. Install it; later releases show up as updates.
 
 Updates install over the previous version as long as they come from the same release builds.
