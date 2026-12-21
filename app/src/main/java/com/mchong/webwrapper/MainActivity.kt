@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -47,6 +49,10 @@ class MainActivity : ComponentActivity() {
     private val foldBridge = FoldBridge()
 
     // What the page was last loaded with, so onResume can tell when the switcher changed something.
+    // The first page waits until the fold extension is registered (see FoldBridge.install).
+    private var engineReady = false
+    private val handler = Handler(Looper.getMainLooper())
+
     private var loadedUrl: String? = null
     private var loadedDesktop = false
 
@@ -106,10 +112,11 @@ class MainActivity : ComponentActivity() {
         session.compositorController.clearColor = Color.BLACK
 
         onBackPressedDispatcher.addCallback(this, backCallback)
-        applySiteSettings()
 
-        // Fold support for web pages.
-        foldBridge.install(runtime, session)
+        // Fold support for web pages. The first page loads once the extension is ready, with a
+        // timeout so a problem there can never leave you on a blank screen.
+        foldBridge.install(runtime, session) { markEngineReady() }
+        handler.postDelayed({ markEngineReady() }, 4000)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 WindowInfoTracker.getOrCreate(this@MainActivity)
@@ -133,7 +140,14 @@ class MainActivity : ComponentActivity() {
         applySiteSettings()
     }
 
+    private fun markEngineReady() {
+        if (engineReady) return
+        engineReady = true
+        applySiteSettings()
+    }
+
     private fun applySiteSettings() {
+        if (!engineReady) return
         val url = SiteSettings.currentUrl(this)
         val desktop = SiteSettings.desktopMode(this)
         if (url == loadedUrl && desktop == loadedDesktop) return
@@ -152,6 +166,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         // Only reached when the app really closes (Back with no history, or Android reclaiming
         // it) because configChanges keeps rotation/fold from destroying the Activity.
+        handler.removeCallbacksAndMessages(null)
         geckoView.releaseSession()
         session.close()
         super.onDestroy()

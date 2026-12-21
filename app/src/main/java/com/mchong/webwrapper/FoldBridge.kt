@@ -17,10 +17,11 @@ import java.util.concurrent.CopyOnWriteArrayList
  * GeckoView has no Device Posture / Viewport Segments support, so pages normally can't see that
  * a Pixel Fold is half-open. This class:
  *  1. installs a tiny built-in extension (app/src/main/assets/fold/) that runs in every page,
- *  2. receives its connection (a "port") per page, and
+ *  2. receives the connection ("port") that extension's fold-bridge.js opens per page, and
  *  3. pushes the current fold state to each page whenever it changes.
- * The extension's fold.js turns that into navigator.devicePosture, visualViewport.segments and
- * CSS variables. See the comments at the top of fold.js for exactly what pages get.
+ * fold-bridge.js hands the state to fold-page.js, which runs inside the page and recreates the
+ * Chromium fold APIs (navigator.devicePosture, matchMedia, @media, visualViewport.segments).
+ * See the comment at the top of fold-page.js for exactly what pages get.
  */
 class FoldBridge {
     private val ports = CopyOnWriteArrayList<WebExtension.Port>()
@@ -39,15 +40,24 @@ class FoldBridge {
         }
     }
 
-    /** Installs the built-in extension (if needed) and listens for its pages on [session]. */
-    fun install(runtime: GeckoRuntime, session: GeckoSession) {
+    /**
+     * Installs the built-in extension (if needed) and listens for its pages on [session].
+     * [onReady] runs once that is done, or if it failed. MainActivity waits for it before loading
+     * the first page, so even that page gets the fold script.
+     */
+    fun install(runtime: GeckoRuntime, session: GeckoSession, onReady: () -> Unit) {
         runtime.webExtensionController.ensureBuiltIn(EXTENSION_URI, EXTENSION_ID).accept(
             { extension ->
                 if (extension != null) {
                     session.webExtensionController.setMessageDelegate(extension, delegate, APP_NAME)
+                    Log.i(TAG, "Fold bridge ready")
                 }
+                onReady()
             },
-            { error -> Log.e(TAG, "Could not install the fold bridge", error) },
+            { error ->
+                Log.e(TAG, "Could not install the fold bridge", error)
+                onReady()
+            },
         )
     }
 
@@ -68,7 +78,7 @@ class FoldBridge {
         const val TAG = "FoldBridge"
         const val EXTENSION_URI = "resource://android/assets/fold/"
         const val EXTENSION_ID = "fold@webwrapper"
-        // Must match the name passed to connectNative() in fold.js.
+        // Must match APP_NAME in fold-bridge.js.
         const val APP_NAME = "webwrapperFold"
 
         /**
