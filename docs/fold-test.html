@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fold test</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 12px; background: #000; color: #eee; }
+  h1 { font-size: 18px; margin: 0 0 8px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { border-bottom: 1px solid #333; padding: 6px 4px; vertical-align: top; }
+  td:first-child { color: #9ab; width: 55%; }
+  .yes { color: #6f6; } .no { color: #f88; }
+  #log { white-space: pre-wrap; font: 12px/1.3 monospace; color: #bbb; max-height: 9em; overflow: auto; }
+  /* These rules only apply when the fold CSS works. */
+  #css-posture::after { content: "unfolded (default rule)"; }
+  @media (device-posture: folded) { #css-posture::after { content: "FOLDED rule applied"; color: #6f6; } }
+  #css-seg::after { content: "1 segment (default rule)"; }
+  @media (horizontal-viewport-segments: 2) { #css-seg::after { content: "2 side-by-side (book) rule applied"; color: #6f6; } }
+  @media (vertical-viewport-segments: 2) { #css-seg::after { content: "2 stacked (tabletop) rule applied"; color: #6f6; } }
+</style>
+</head>
+<body>
+<h1>Fold test</h1>
+<p>Half-open the phone (tabletop or book) and watch the values change. Compare with Vivaldi.</p>
+<table id="t"></table>
+<h1 style="margin-top:14px">Events</h1>
+<div id="log"></div>
+<script>
+  const rows = {
+    "navigator.devicePosture exists": () => "devicePosture" in navigator,
+    "navigator.devicePosture.type": () => navigator.devicePosture && navigator.devicePosture.type,
+    "navigator.devicePosture.posture (extra)": () => navigator.devicePosture && navigator.devicePosture.posture,
+    "matchMedia (device-posture: folded)": () => matchMedia("(device-posture: folded)").matches,
+    "matchMedia (device-posture: continuous)": () => matchMedia("(device-posture: continuous)").matches,
+    "matchMedia (horizontal-viewport-segments: 2)": () => matchMedia("(horizontal-viewport-segments: 2)").matches,
+    "matchMedia (vertical-viewport-segments: 2)": () => matchMedia("(vertical-viewport-segments: 2)").matches,
+    "visualViewport.segments": () => { const s = visualViewport && visualViewport.segments; return s ? s.map(r => `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`).join("  |  ") : s; },
+    "CSS @media (device-posture) applied": () => "<span id='css-posture'></span>",
+    "CSS @media (viewport-segments) applied": () => "<span id='css-seg'></span>",
+    "window size (CSS px)": () => `${innerWidth} x ${innerHeight}`,
+  };
+  const t = document.getElementById("t"), log = document.getElementById("log");
+  function render() {
+    t.innerHTML = Object.entries(rows).map(([name, fn]) => {
+      let v; try { v = fn(); } catch (e) { v = "error: " + e.message; }
+      const cls = v === true ? "yes" : v === false ? "no" : "";
+      return `<tr><td>${name}</td><td class="${cls}">${v === undefined ? "undefined" : v}</td></tr>`;
+    }).join("");
+  }
+  const note = (m) => { log.textContent = new Date().toLocaleTimeString() + "  " + m + "\n" + log.textContent; render(); };
+  render();
+  if (navigator.devicePosture) navigator.devicePosture.addEventListener("change", () => note("devicePosture change: " + navigator.devicePosture.type));
+  for (const q of ["(device-posture: folded)", "(horizontal-viewport-segments: 2)", "(vertical-viewport-segments: 2)"]) {
+    matchMedia(q).addEventListener("change", (e) => note(`matchMedia ${q} -> ${e.matches}`));
+  }
+  addEventListener("resize", render);
+</script>
+</body>
+</html>

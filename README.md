@@ -20,9 +20,11 @@ ordinary Views: one module, one main Activity.
   `HIDE_SYSTEM_BARS = false` in `MainActivity.kt`.
 - **Cookies and site data are kept** between launches (logins, site options, local storage). Sites'
   "session" cookies, which have no expiry date, are dropped when the engine shuts down, as in any browser.
-- **Desktop mode:** a switch on the switcher screen asks every site for its desktop layout.
+- **Desktop site, per site:** each site in the switcher has a "Desktop site" checkbox that asks that site for
+  its desktop layout. The page reloads when you return to it.
 - **Black while loading** (no white flash), and the engine starts as early as possible.
 - **Fold-aware pages:** see [Half-open fold support](#half-open-fold-support-for-web-pages).
+- The site field has an **X** to clear it.
 - **Site switcher (hidden until needed):** touch the screen with **three fingers at once**, or long-press
   the launcher icon and choose "Change site". Type an address and Save to add and switch to it, tap a
   saved site to switch, tap the X to remove one (including the built-in default, once another site is
@@ -81,24 +83,34 @@ and `targetClass` in `app/src/main/res/xml/shortcuts.xml`.
 ## Half-open fold support for web pages
 
 Firefox's engine (Gecko) has no Device Posture API, no Viewport Segments API and no `device-posture`
-media query, so on its own a page cannot tell that the Pixel Fold is half-open. Chrome can.
-To bridge that, the app ships a tiny built-in extension (`app/src/main/assets/fold/`) fed by Jetpack
-WindowManager (`FoldBridge.kt`). In every page it provides:
+media query, so on its own a page cannot tell that the Pixel Fold is half-open. Chromium browsers
+(Chrome, Vivaldi) can. To close that gap the app ships a small built-in extension
+(`app/src/main/assets/fold/`) fed by Jetpack WindowManager (`FoldBridge.kt`):
 
-| What | Value |
+- `fold-bridge.js` receives the fold state from the app (and keeps retrying until the app is listening).
+- `fold-page.js` runs inside the page (`world: "MAIN"`) and recreates the Chromium behaviour:
+
+| What a page can use | Notes |
 |---|---|
-| `navigator.devicePosture.type` | `"continuous"` or `"folded"` (half-open), same as Chrome |
-| `navigator.devicePosture` `change` event | fires when the posture changes |
-| `navigator.devicePosture.posture` | extra: `"none"`, `"flat"`, `"tabletop"` (hinge left-right) or `"book"` (hinge top-bottom) |
-| `visualViewport.segments` | two `DOMRect`s (the two screen halves) when the hinge splits the screen, else `null` |
-| CSS variables on `<html>` | `--fold-posture`, `--fold-orientation`, `--fold-left/top/right/bottom/width/height` |
+| `navigator.devicePosture.type` / `change` event / `onchange` | `"continuous"` or `"folded"` (half-open), like Chrome |
+| `matchMedia("(device-posture: folded)")` | also `continuous`; `change` events work; can be combined with normal features |
+| `matchMedia("(horizontal-viewport-segments: 2)")`, `(vertical-viewport-segments: 2)` | book posture = 2 horizontal, tabletop = 2 vertical |
+| `@media (device-posture: ...)` and `@media (...-viewport-segments: ...)` in CSS | rewritten at load into equivalent rules; works for `<style>` and for stylesheets the page can fetch (same origin or CORS). Rules added later with `insertRule()` are not seen |
+| `visualViewport.segments`, `window.getWindowSegments()` | the two screen halves as `DOMRect`s |
+| extras | `navigator.devicePosture.posture` (`none`/`flat`/`tabletop`/`book`), `<html data-device-posture ...>`, `--fold-*` CSS variables |
 
-A site only benefits if its own code uses these, so a site that already supports Chrome's
-`navigator.devicePosture` or `visualViewport.segments` works as-is, and your own site can read the CSS
-variables. **Not** provided: the CSS `device-posture` media query and `env(fold-*)` / `env(viewport-segment-*)`.
+Not possible from a script: `env(viewport-segment-*)` / `env(fold-*)` in CSS.
 
-Quick check on the Fold: open any page, then in a remote-debugging console (`about:debugging` from Firefox
-on a computer) read `navigator.devicePosture.posture` while the phone is half-open.
+`docs/fold-test.html` is a self-contained test page that shows all of the above live. To open it on the phone,
+serve it from your computer and enter the address in the site switcher:
+
+```bash
+cd docs && python3 -m http.server 8000      # then use http://<your-computer's-LAN-IP>:8000/fold-test.html
+```
+
+Open the same page in Vivaldi to compare. The page-side script is tested in Chromium (stylesheet rewriting,
+`matchMedia`, events, segments); what can only be checked on the device is that GeckoView delivers the messages.
+The app waits (up to 4 s) for the extension to register before loading the first page, so even that page gets it.
 
 ## Signing
 
