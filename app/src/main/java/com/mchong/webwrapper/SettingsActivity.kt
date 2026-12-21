@@ -94,7 +94,7 @@ class SettingsActivity : ComponentActivity() {
                 HingeAngle.last?.let { "%.0f°".format(it) } ?: "waiting…") + "\n" +
                 "Fold bridge: ${d.install}\nExtensions: $extensions\n" +
                 "Pages connected: ${d.connects}, last: ${d.lastUrl}\n" +
-                "In-page script running: ${d.pageScript}\nFold state the page was last told: ${d.fold} (updates only while the page is on screen; live reading above)\nPage script says: ${d.content}\nBackground: ${d.background}"
+                "In-page script running: ${d.pageScript}\nFold state the page was last told: ${d.fold} (updates only while the page is on screen; live reading above)\nAngle seen by the page view: ${d.angleSeen} (${d.angleUpdates} updates)\nLast state sent to ${d.sentTo} ports: ${d.lastState}\nPage script says: ${d.content}\nBackground: ${d.background}"
         }
         render("…")
         (application as WebWrapperApp).runtime.webExtensionController.list().accept({ list ->

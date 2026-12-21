@@ -31,6 +31,10 @@ class FoldBridge {
         @Volatile var lastUrl = "-"
         @Volatile var pageScript = "-"
         @Volatile var fold = "-"
+        @Volatile var angleUpdates = 0
+        @Volatile var angleSeen: Float? = null
+        @Volatile var lastState = "-"
+        @Volatile var sentTo = 0
         @Volatile var content = "no message from any page script"
         @Volatile var background = "no report from the extension's background page"
     }
@@ -126,11 +130,15 @@ class FoldBridge {
     /** Call with the hinge sensor's angle in degrees (0 = closed, 180 = flat). */
     fun onAngle(degrees: Float) {
         angle = degrees
+        Diag.angleUpdates++
+        Diag.angleSeen = degrees
         publish()
     }
 
     private fun publish() {
         state = describe(fold, window, angle)
+        Diag.lastState = state.toString()
+        Diag.sentTo = ports.size
         Diag.fold = "${state.optString("type")}/${state.optString("posture")}"
         Log.i(TAG, "Fold state -> $state (${ports.size} pages)")
         for (port in ports) {
