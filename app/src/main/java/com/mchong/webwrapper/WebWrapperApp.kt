@@ -65,6 +65,9 @@ class WebWrapperApp : Application() {
         }
     }
 
+    /** One fold bridge for the whole app, so every screen can feed it the hinge angle. */
+    val foldBridge = FoldBridge()
+
     /** Makes sure uBlock Origin check/install runs only once per app process. */
     var uBlockChecked = false
 }

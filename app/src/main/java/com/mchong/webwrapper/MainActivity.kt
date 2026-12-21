@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var geckoView: GeckoView
     private lateinit var session: GeckoSession
     private lateinit var downloader: Downloader
-    private val foldBridge = FoldBridge()
+    private val foldBridge by lazy { (application as WebWrapperApp).foldBridge }
 
     // What the page was last loaded with, so onResume can tell when the switcher changed something.
     // The first page waits until the fold extension is registered (see FoldBridge.install).

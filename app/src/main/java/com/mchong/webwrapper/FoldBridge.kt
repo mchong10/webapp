@@ -31,6 +31,8 @@ class FoldBridge {
         @Volatile var lastUrl = "-"
         @Volatile var pageScript = "-"
         @Volatile var fold = "-"
+        @Volatile var bgConnects = 0
+        @Volatile var bgDisconnects = 0
         @Volatile var angleUpdates = 0
         @Volatile var angleSeen: Float? = null
         @Volatile var lastState = "-"
@@ -88,10 +90,12 @@ class FoldBridge {
                             // This connection is the app's reliable line to the extension's
                             // background page, which forwards the fold state to every page.
                             ports.add(port)
+                            Diag.bgConnects++
                             port.postMessage(state)
                             port.setDelegate(object : WebExtension.PortDelegate {
                                 override fun onDisconnect(port: WebExtension.Port) {
                                     ports.remove(port)
+                                    Diag.bgDisconnects++
                                 }
                                 override fun onPortMessage(message: Any, port: WebExtension.Port) {
                                     val json = message as? JSONObject
