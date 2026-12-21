@@ -11,4 +11,69 @@
         android:id="@+id/gecko_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
+
+    <!-- Tabletop mode only (see MainActivity.applyTabletop): the video sits in the top half, these
+         controls fill the lower half. Hidden the rest of the time. -->
+    <LinearLayout
+        android:id="@+id/tabletop_controls"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_gravity="bottom"
+        android:background="@android:color/black"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/tt_back"
+                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="72dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:text="@string/tabletop_back" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/tt_play"
+                android:layout_width="0dp"
+                android:layout_height="72dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1.4"
+                android:text="@string/tabletop_play" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/tt_forward"
+                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                android:layout_width="0dp"
+                android:layout_height="72dp"
+                android:layout_weight="1"
+                android:text="@string/tabletop_forward" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tt_hide"
+            style="@style/Widget.Material3Expressive.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/tabletop_hide" />
+    </LinearLayout>
+
+    <!-- Small button that brings the controls back after they were hidden. -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/tt_show"
+        style="@style/Widget.Material3Expressive.Button.TonalButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="16dp"
+        android:text="@string/tabletop_show"
+        android:visibility="gone" />
 </FrameLayout>

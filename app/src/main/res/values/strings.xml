@@ -20,4 +20,9 @@
 
     <string name="download_saved">Saved to Downloads: %1$s</string>
     <string name="download_failed">Download failed</string>
+    <string name="tabletop_back">−10 s</string>
+    <string name="tabletop_play">Play / Pause</string>
+    <string name="tabletop_forward">+10 s</string>
+    <string name="tabletop_hide">Hide controls</string>
+    <string name="tabletop_show">Controls</string>
 </resources>

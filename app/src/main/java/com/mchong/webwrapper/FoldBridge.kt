@@ -5,9 +5,7 @@ import android.util.Log
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowLayoutInfo
 import org.json.JSONObject
-import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
-import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.WebExtension
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -24,45 +22,22 @@ import java.util.concurrent.CopyOnWriteArrayList
  * See the comment at the top of fold-page.js for exactly what pages get.
  */
 class FoldBridge {
-    /** What happened, in plain words, so the Settings screen can show it (no adb needed). */
-    object Diag {
-        @Volatile var install = "not started"
-        @Volatile var connects = 0
-        @Volatile var lastUrl = "-"
-        @Volatile var pageScript = "-"
-        @Volatile var fold = "-"
-        @Volatile var bgConnects = 0
-        @Volatile var bgDisconnects = 0
-        @Volatile var angleUpdates = 0
-        @Volatile var angleSeen: Float? = null
-        @Volatile var lastState = "-"
-        @Volatile var sentTo = 0
-        @Volatile var content = "no message from any page script"
-        @Volatile var background = "no report from the extension's background page"
-    }
-
+    /** Lines to the extension's background page. It passes what we send on to the web pages. */
     private val ports = CopyOnWriteArrayList<WebExtension.Port>()
     private var fold: FoldingFeature? = null
     private var window = Rect()
     private var angle: Float? = null
     private var state: JSONObject = describe(null, Rect(), null)
 
+    /** The background page connects once; it forwards our messages to every web page. */
     private val delegate = object : WebExtension.MessageDelegate {
-        /** A page's script just connected: remember it and tell it the current state. */
         override fun onConnect(port: WebExtension.Port) {
             ports.add(port)
-            Diag.connects++
-            Diag.lastUrl = port.sender.url
-            Log.i(TAG, "Page connected: ${port.sender.url} (${ports.size} open)")
+            Log.i(TAG, "Extension connected (${ports.size} open)")
             port.setDelegate(object : WebExtension.PortDelegate {
-                // fold-bridge.js reports whether the in-page script (fold-page.js) is running.
-                override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                    Diag.pageScript = message.toString()
-                }
-
                 override fun onDisconnect(port: WebExtension.Port) {
                     ports.remove(port)
-                    Log.i(TAG, "Page disconnected (${ports.size} open)")
+                    Log.i(TAG, "Extension disconnected (${ports.size} open)")
                 }
             })
             port.postMessage(state)
@@ -70,11 +45,11 @@ class FoldBridge {
     }
 
     /**
-     * Installs the built-in extension (if needed) and listens for its pages on [session].
+     * Installs the built-in extension (if needed) and starts listening to it.
      * [onReady] runs once that is done, or if it failed. MainActivity waits for it before loading
      * the first page, so even that page gets the fold script.
      */
-    fun install(runtime: GeckoRuntime, session: GeckoSession, onReady: () -> Unit) {
+    fun install(runtime: GeckoRuntime, onReady: () -> Unit) {
         val controller = runtime.webExtensionController
         // Remove the first-generation extension (old id) if an earlier app version installed it.
         controller.list().accept({ list ->
@@ -83,45 +58,24 @@ class FoldBridge {
         controller.ensureBuiltIn(EXTENSION_URI, EXTENSION_ID).accept(
             { extension ->
                 if (extension != null) {
-                    session.webExtensionController.setMessageDelegate(extension, delegate, APP_NAME)
-                    // The extension's background page reports its permissions here (diagnostics).
-                    extension.setMessageDelegate(object : WebExtension.MessageDelegate {
-                        override fun onConnect(port: WebExtension.Port) {
-                            // This connection is the app's reliable line to the extension's
-                            // background page, which forwards the fold state to every page.
-                            ports.add(port)
-                            Diag.bgConnects++
-                            port.postMessage(state)
-                            port.setDelegate(object : WebExtension.PortDelegate {
-                                override fun onDisconnect(port: WebExtension.Port) {
-                                    ports.remove(port)
-                                    Diag.bgDisconnects++
-                                }
-                                override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                                    val json = message as? JSONObject
-                                    if (json?.has("content") == true) Diag.content = (json.get("content").toString() + "\n" + Diag.content.take(700))
-                                    else Diag.background = message.toString()
-                                }
-                            })
-                        }
-                    }, "webwrapperBg")
+                    extension.setMessageDelegate(delegate, APP_NAME)
                     Log.i(TAG, "Fold bridge ready")
-                    Diag.install = "installed ${extension.id} v${extension.metaData?.version} " +
-                        "enabled=${extension.metaData?.enabled} flags=${extension.flags} " +
-                        "origins=${extension.metaData?.requiredOrigins?.toList()} " +
-                        "perms=${extension.metaData?.requiredPermissions?.toList()} " +
-                        "disabledFlags=${extension.metaData?.disabledFlags}"
-                } else {
-                    Diag.install = "ensureBuiltIn returned nothing"
                 }
                 onReady()
             },
             { error ->
                 Log.e(TAG, "Could not install the fold bridge", error)
-                Diag.install = "FAILED: $error"
                 onReady()
             },
         )
+    }
+
+    /** Sends a video command ("toggle", "seek:-10", "seek:10") to the video in the page. */
+    fun sendVideoCommand(command: String) {
+        val message = JSONObject().put("cmd", command)
+        for (port in ports) {
+            try { port.postMessage(message) } catch (e: Exception) { Log.w(TAG, "Could not send", e) }
+        }
     }
 
     /** Call whenever the window's fold information changes. [window] is the window's size. */
@@ -134,8 +88,6 @@ class FoldBridge {
     /** Call with the hinge sensor's angle in degrees (0 = closed, 180 = flat). */
     fun onAngle(degrees: Float) {
         angle = degrees
-        Diag.angleUpdates++
-        Diag.angleSeen = degrees
         publish()
     }
 
@@ -156,9 +108,6 @@ class FoldBridge {
     private fun publish() {
         state = describe(fold, window, angle)
         onStateChanged?.invoke()
-        Diag.lastState = state.toString()
-        Diag.sentTo = ports.size
-        Diag.fold = "${state.optString("type")}/${state.optString("posture")}"
         Log.i(TAG, "Fold state -> $state (${ports.size} pages)")
         for (port in ports) {
             try {
@@ -176,8 +125,8 @@ class FoldBridge {
         const val EXTENSION_URI = "resource://android/assets/fold/"
         const val EXTENSION_ID = "fold2@webwrapper"
         const val OLD_EXTENSION_ID = "fold@webwrapper"
-        // Must match APP_NAME in fold-bridge.js.
-        const val APP_NAME = "webwrapperFold"
+        // Must match the name used in background.js.
+        const val APP_NAME = "webwrapperBg"
 
         /**
          * Builds the message sent to pages. The hinge is given as fractions (0..1) of the window

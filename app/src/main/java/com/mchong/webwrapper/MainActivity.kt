@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     // State used to decide whether the system Back button is ours to handle.
     private var canGoBack = false
     private var isFullScreen = false
+    private var controlsHidden = false // the user tapped "Hide controls" in tabletop mode
 
     /** The file-upload request currently waiting for the user to pick a file. */
     private var pendingFilePrompt: GeckoSession.PromptDelegate.FilePrompt? = null
@@ -119,7 +120,8 @@ class MainActivity : ComponentActivity() {
 
         // Fold support for web pages. The first page loads once the extension is ready, with a
         // timeout so a problem there can never leave you on a blank screen.
-        foldBridge.install(runtime, session) { markEngineReady() }
+        foldBridge.install(runtime) { markEngineReady() }
+        setUpTabletopControls()
         foldBridge.onStateChanged = { runOnUiThread { applyTabletop() } }
         handler.postDelayed({ markEngineReady() }, 4000)
         lifecycleScope.launch {
@@ -186,12 +188,33 @@ class MainActivity : ComponentActivity() {
      */
     private fun applyTabletop() {
         val top = if (isFullScreen) foldBridge.tabletopTopPx() else null
+        val rootHeight = findViewById<View>(R.id.root).height
+        val bottom = if (top != null) (rootHeight - top).coerceAtLeast(0) else 0
+
         val params = geckoView.layoutParams as FrameLayout.LayoutParams
-        val bottom = if (top != null) (findViewById<View>(R.id.root).height - top).coerceAtLeast(0) else 0
         if (params.bottomMargin != bottom) {
             params.bottomMargin = bottom
             geckoView.layoutParams = params
         }
+
+        // Controls fill the lower half; "Controls" brings them back after "Hide controls".
+        val controls = findViewById<View>(R.id.tabletop_controls)
+        val inTabletop = top != null
+        controls.visibility = if (inTabletop && !controlsHidden) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.tt_show).visibility =
+            if (inTabletop && controlsHidden) View.VISIBLE else View.GONE
+        if (controls.layoutParams.height != bottom) {
+            controls.layoutParams = controls.layoutParams.apply { height = bottom }
+        }
+    }
+
+    /** Wires up the buttons of the tabletop controls (see activity_main.xml). */
+    private fun setUpTabletopControls() {
+        findViewById<View>(R.id.tt_back).setOnClickListener { foldBridge.sendVideoCommand("seek:-10") }
+        findViewById<View>(R.id.tt_forward).setOnClickListener { foldBridge.sendVideoCommand("seek:10") }
+        findViewById<View>(R.id.tt_play).setOnClickListener { foldBridge.sendVideoCommand("toggle") }
+        findViewById<View>(R.id.tt_hide).setOnClickListener { controlsHidden = true; applyTabletop() }
+        findViewById<View>(R.id.tt_show).setOnClickListener { controlsHidden = false; applyTabletop() }
     }
 
     private fun markEngineReady() {

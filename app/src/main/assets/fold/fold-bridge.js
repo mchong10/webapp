@@ -5,28 +5,13 @@
   "use strict";
   const STATE_EVENT = "webwrapper-fold";           // bridge -> page: detail is the state as a JSON string
   const REQUEST_EVENT = "webwrapper-fold-request"; // page -> bridge: "send me the latest state again"
-  const APP_NAME = "webwrapperFold";               // must match FoldBridge.APP_NAME in the Android code
-
-  // Diagnostics: tell the background page (which tells the app) what this script is doing.
-  const note = (what) => {
-    let page = "?";
-    try { page = window.wrappedJSObject.__webwrapperFold === true ? "page-script yes" : "page-script NO"; } catch (e) { page = "page-script error " + e; }
-    try { browser.runtime.sendMessage({ what, page, url: location.href }); } catch (e) {}
-  };
-  note("bridge started");
-  setTimeout(() => note("still running"), 3000);
-
+  
   let latest = null;
   let attempts = 0;
 
   const publish = (json) => {
     latest = json;
     window.dispatchEvent(new CustomEvent(STATE_EVENT, { detail: json }));
-    // Diagnostics: the page script sets data-device-posture on <html> when it receives the state.
-    setTimeout(() => {
-      const attr = document.documentElement && document.documentElement.getAttribute("data-device-posture");
-      note("got " + json.slice(0, 40) + " -> page <html> data-device-posture=" + attr);
-    }, 300);
   };
 
   window.addEventListener(REQUEST_EVENT, () => {
@@ -39,13 +24,12 @@
     if (attempts++ < 20) setTimeout(connect, 250 * Math.min(attempts, 8));
   };
 
-  // Talk to this extension's background page (which holds the line to the app).
+  // Talk to the extension's background page (which holds the line to the app).
   function connect() {
     let port;
     try {
       port = browser.runtime.connect({ name: "fold" });
     } catch (e) {
-      note("runtime.connect threw: " + e);
       retry();
       return;
     }
@@ -54,10 +38,8 @@
       publish(JSON.stringify(message));
     });
     port.onDisconnect.addListener(() => {
-      note("background port disconnected");
       retry();
     });
-    note("connected to background");
   }
 
   connect();
