@@ -24,6 +24,15 @@ import java.util.concurrent.CopyOnWriteArrayList
  * See the comment at the top of fold-page.js for exactly what pages get.
  */
 class FoldBridge {
+    /** What happened, in plain words, so the Settings screen can show it (no adb needed). */
+    object Diag {
+        @Volatile var install = "not started"
+        @Volatile var connects = 0
+        @Volatile var lastUrl = "-"
+        @Volatile var pageScript = "-"
+        @Volatile var fold = "-"
+    }
+
     private val ports = CopyOnWriteArrayList<WebExtension.Port>()
     private var state: JSONObject = describe(null, Rect())
 
@@ -31,8 +40,15 @@ class FoldBridge {
         /** A page's script just connected: remember it and tell it the current state. */
         override fun onConnect(port: WebExtension.Port) {
             ports.add(port)
+            Diag.connects++
+            Diag.lastUrl = port.sender.url
             Log.i(TAG, "Page connected: ${port.sender.url} (${ports.size} open)")
             port.setDelegate(object : WebExtension.PortDelegate {
+                // fold-bridge.js reports whether the in-page script (fold-page.js) is running.
+                override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                    Diag.pageScript = message.toString()
+                }
+
                 override fun onDisconnect(port: WebExtension.Port) {
                     ports.remove(port)
                     Log.i(TAG, "Page disconnected (${ports.size} open)")
@@ -48,16 +64,26 @@ class FoldBridge {
      * the first page, so even that page gets the fold script.
      */
     fun install(runtime: GeckoRuntime, session: GeckoSession, onReady: () -> Unit) {
-        runtime.webExtensionController.ensureBuiltIn(EXTENSION_URI, EXTENSION_ID).accept(
+        val controller = runtime.webExtensionController
+        // Remove the first-generation extension (old id) if an earlier app version installed it.
+        controller.list().accept({ list ->
+            list?.firstOrNull { it.id == OLD_EXTENSION_ID }?.let { controller.uninstall(it) }
+        }, { })
+        controller.ensureBuiltIn(EXTENSION_URI, EXTENSION_ID).accept(
             { extension ->
                 if (extension != null) {
                     session.webExtensionController.setMessageDelegate(extension, delegate, APP_NAME)
                     Log.i(TAG, "Fold bridge ready")
+                    Diag.install = "installed ${extension.id} v${extension.metaData?.version} " +
+                        "enabled=${extension.metaData?.enabled} flags=${extension.flags}"
+                } else {
+                    Diag.install = "ensureBuiltIn returned nothing"
                 }
                 onReady()
             },
             { error ->
                 Log.e(TAG, "Could not install the fold bridge", error)
+                Diag.install = "FAILED: $error"
                 onReady()
             },
         )
@@ -67,6 +93,7 @@ class FoldBridge {
     fun onLayoutInfo(info: WindowLayoutInfo, window: Rect) {
         val fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
         state = describe(fold, window)
+        Diag.fold = "${state.optString("type")}/${state.optString("posture")}"
         Log.i(TAG, "Fold state -> $state (${ports.size} pages)")
         for (port in ports) {
             try {
@@ -80,7 +107,8 @@ class FoldBridge {
     private companion object {
         const val TAG = "FoldBridge"
         const val EXTENSION_URI = "resource://android/assets/fold/"
-        const val EXTENSION_ID = "fold@webwrapper"
+        const val EXTENSION_ID = "fold2@webwrapper"
+        const val OLD_EXTENSION_ID = "fold@webwrapper"
         // Must match APP_NAME in fold-bridge.js.
         const val APP_NAME = "webwrapperFold"
 

@@ -71,6 +71,27 @@ class SettingsActivity : ComponentActivity() {
         showSites()
     }
 
+    override fun onResume() {
+        super.onResume()
+        showDiagnostics()
+        findViewById<TextView>(R.id.fold_diag).setOnClickListener { showDiagnostics() }
+    }
+
+    /** Shows how the half-fold extension is doing, so problems can be reported without adb. */
+    private fun showDiagnostics() {
+        val view = findViewById<TextView>(R.id.fold_diag)
+        val d = FoldBridge.Diag
+        fun render(extensions: String) {
+            view.text = "Fold bridge: ${d.install}\nExtensions: $extensions\n" +
+                "Pages connected: ${d.connects}, last: ${d.lastUrl}\n" +
+                "In-page script running: ${d.pageScript}\nFold state: ${d.fold}"
+        }
+        render("…")
+        (application as WebWrapperApp).runtime.webExtensionController.list().accept({ list ->
+            render(list.orEmpty().joinToString { "${it.id} v${it.metaData?.version} on=${it.metaData?.enabled}" })
+        }, { render("error $it") })
+    }
+
     /** Rebuilds the list: the built-in default (unless removed), then the saved sites. */
     private fun showSites() {
         sitesContainer.removeAllViews()

@@ -14,7 +14,7 @@ object UBlock {
     private const val EXTENSION_ID = "uBlock0@raymondhill.net"
 
     // Our own built-in extension (see FoldBridge); never fetched from the internet.
-    private const val FOLD_EXTENSION_ID = "fold@webwrapper"
+    private const val FOLD_EXTENSION_ID = "fold2@webwrapper"
 
     // Mozilla's add-on site always redirects "latest" to the newest signed release.
     // GeckoView checks Mozilla's signature on the file before installing it.

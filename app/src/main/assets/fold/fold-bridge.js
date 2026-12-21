@@ -33,6 +33,14 @@
       retry();
       return;
     }
+    // Diagnostics: tell the app whether the in-page script (fold-page.js, MAIN world) is running.
+    const report = () => {
+      let ran = "unknown";
+      try { ran = window.wrappedJSObject.__webwrapperFold === true ? "yes" : "NO"; } catch (e) { ran = "error " + e; }
+      try { port.postMessage({ pageScriptRan: ran, url: location.href }); } catch (e) {}
+    };
+    report();
+    setTimeout(report, 500);
     port.onMessage.addListener((message) => {
       attempts = 0;
       publish(JSON.stringify(message));
