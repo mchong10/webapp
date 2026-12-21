@@ -13,7 +13,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * Tells web pages about the foldable's hinge.
  *
  * GeckoView has no Device Posture / Viewport Segments support, so pages normally can't see that
- * a Pixel Fold is half-open. This class:
+ * a foldable phone is half-open. This class:
  *  1. installs a tiny built-in extension (app/src/main/assets/fold/) that runs in every page,
  *  2. receives the connection ("port") that extension's fold-bridge.js opens per page, and
  *  3. pushes the current fold state to each page whenever it changes.

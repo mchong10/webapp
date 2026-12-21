@@ -9,7 +9,7 @@ import android.os.Build
 
 /**
  * Reads the real hinge angle (0 = closed, 180 = fully flat) from the phone's hinge sensor.
- * Pixel Fold phones have one (Android 11+). [onAngle] gets degrees, or is never called when the
+ * Foldable phones usually have one (Android 11+). [onAngle] gets degrees, or is never called when the
  * device has no such sensor ([available] is false).
  */
 class HingeAngle(context: Context, private val onAngle: (Float) -> Unit) : SensorEventListener {

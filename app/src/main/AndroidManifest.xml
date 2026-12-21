@@ -16,7 +16,7 @@
 
         <!--
             configChanges: we tell Android "this Activity handles these changes itself".
-            Without it, rotating or folding/unfolding the Pixel Fold would destroy and
+            Without it, rotating or folding/unfolding a foldable phone would destroy and
             recreate the Activity, and the web page would reload. With it, the same
             Activity (and the same GeckoSession) keeps running; GeckoView simply
             resizes itself. This is the simplest correct approach for a one-session app.
