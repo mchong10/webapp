@@ -14,7 +14,7 @@ object SiteSettings {
     private const val KEY_URL = "url"                    // the active site (absent = use the default)
     private const val KEY_SAVED = "saved_urls"           // previously used sites, newest first, one per line
     private const val KEY_DEFAULT_HIDDEN = "default_hidden" // the built-in default was removed from the list
-    private const val KEY_DESKTOP = "desktop_mode"       // ask sites for their desktop version
+    private const val KEY_DESKTOP_SITES = "desktop_sites" // sites shown in their desktop layout, one per line
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -59,6 +59,7 @@ object SiteSettings {
         if (prefs(context).getString(KEY_URL, null) == url) editor.remove(KEY_URL)
         if (remaining.isEmpty()) editor.putBoolean(KEY_DEFAULT_HIDDEN, false)
         editor.apply()
+        setDesktop(context, url, false)
     }
 
     /**
@@ -80,12 +81,22 @@ object SiteSettings {
         prefs(context).edit().remove(KEY_URL).putBoolean(KEY_DEFAULT_HIDDEN, false).apply()
     }
 
-    /** Whether sites should be shown in their desktop layout instead of the mobile one. */
-    fun desktopMode(context: Context): Boolean = prefs(context).getBoolean(KEY_DESKTOP, false)
+    private fun desktopSites(context: Context): Set<String> =
+        prefs(context).getString(KEY_DESKTOP_SITES, null)
+            ?.split('\n')?.filter { it.isNotBlank() }?.toSet()
+            ?: emptySet()
 
-    fun setDesktopMode(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_DESKTOP, enabled).apply()
+    /** Whether [url] should be shown in its desktop layout instead of the mobile one. */
+    fun isDesktop(context: Context, url: String): Boolean = url in desktopSites(context)
+
+    /** Turns desktop layout on or off for one site. */
+    fun setDesktop(context: Context, url: String, enabled: Boolean) {
+        val sites = if (enabled) desktopSites(context) + url else desktopSites(context) - url
+        prefs(context).edit().putString(KEY_DESKTOP_SITES, sites.joinToString("\n")).apply()
     }
+
+    /** Desktop layout for the site that is showing right now. */
+    fun desktopMode(context: Context): Boolean = isDesktop(context, currentUrl(context))
 
     /**
      * Turns what the user typed into a clean http/https URL, or returns null if it can't be.

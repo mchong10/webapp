@@ -14,7 +14,7 @@ import androidx.core.widget.doAfterTextChanged
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.chip.Chip
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 
@@ -53,14 +53,6 @@ class SettingsActivity : ComponentActivity() {
         urlInput.setText(SiteSettings.currentUrl(this))
         urlInput.doAfterTextChanged { urlLayout.error = null } // clear the error once they edit
         sitesContainer = findViewById(R.id.sites_container)
-
-        // Desktop mode applies as soon as you return to the page (MainActivity checks on resume).
-        findViewById<MaterialSwitch>(R.id.desktop_switch).apply {
-            isChecked = SiteSettings.desktopMode(this@SettingsActivity)
-            setOnCheckedChangeListener { _, checked ->
-                SiteSettings.setDesktopMode(this@SettingsActivity, checked)
-            }
-        }
 
         findViewById<MaterialButton>(R.id.save_button).setOnClickListener { save() }
         findViewById<MaterialButton>(R.id.reset_button).setOnClickListener { reset() }
@@ -108,6 +100,14 @@ class SettingsActivity : ComponentActivity() {
             text.setTypeface(text.typeface, android.graphics.Typeface.BOLD)
         }
         card.setOnClickListener { onPick() }
+
+        // Per-site "Desktop site" checkbox. It takes effect when you return to the page.
+        row.findViewById<Chip>(R.id.site_desktop).apply {
+            isChecked = SiteSettings.isDesktop(this@SettingsActivity, url)
+            setOnCheckedChangeListener { _, checked ->
+                SiteSettings.setDesktop(this@SettingsActivity, url, checked)
+            }
+        }
 
         val delete = row.findViewById<MaterialButton>(R.id.site_delete)
         if (deletable) {

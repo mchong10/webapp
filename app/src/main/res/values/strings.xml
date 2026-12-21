@@ -8,7 +8,8 @@
     <string name="settings_url_hint">https://example.com</string>
     <string name="settings_sites_title">Your sites (tap to switch)</string>
     <string name="settings_default_site">%1$s (default)</string>
-    <string name="settings_desktop_mode">Desktop mode</string>
+    <string name="settings_desktop_site">Desktop site</string>
+    <string name="settings_clear">Clear</string>
     <string name="settings_delete_site">Remove from list</string>
     <string name="settings_save">Save</string>
     <string name="settings_reset">Reset to default</string>
