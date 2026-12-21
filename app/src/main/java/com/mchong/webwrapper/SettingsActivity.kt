@@ -71,8 +71,16 @@ class SettingsActivity : ComponentActivity() {
         showSites()
     }
 
+    private val hinge by lazy { HingeAngle(this) { runOnUiThread { showDiagnostics() } } }
+
+    override fun onPause() {
+        super.onPause()
+        hinge.stop()
+    }
+
     override fun onResume() {
         super.onResume()
+        hinge.start()
         showDiagnostics()
         findViewById<TextView>(R.id.fold_diag).setOnClickListener { showDiagnostics() }
     }
@@ -82,7 +90,9 @@ class SettingsActivity : ComponentActivity() {
         val view = findViewById<TextView>(R.id.fold_diag)
         val d = FoldBridge.Diag
         fun render(extensions: String) {
-            view.text = "Fold bridge: ${d.install}\nExtensions: $extensions\n" +
+            view.text = "Hinge angle sensor: " + (if (!hinge.available) "not available" else
+                HingeAngle.last?.let { "%.0f°".format(it) } ?: "waiting…") + "\n" +
+                "Fold bridge: ${d.install}\nExtensions: $extensions\n" +
                 "Pages connected: ${d.connects}, last: ${d.lastUrl}\n" +
                 "In-page script running: ${d.pageScript}\nFold state: ${d.fold}\nPage script says: ${d.content}\nBackground: ${d.background}"
         }
