@@ -90,8 +90,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "webwrapper-${VERSION_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "webwrapper-${VERSION_NAME}.apk" \
-            --title "$GITHUB_REF_NAME" --generate-notes
+          # If you already created the release by hand, just add the APK to it.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "webwrapper-${VERSION_NAME}.apk" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "webwrapper-${VERSION_NAME}.apk" \
+              --title "$GITHUB_REF_NAME" --generate-notes
+          fi
 
       - name: Delete keystore
         if: always()
