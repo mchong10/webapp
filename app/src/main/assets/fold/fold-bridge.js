@@ -14,6 +14,7 @@
     try { browser.runtime.sendMessage({ what, page, url: location.href }); } catch (e) {}
   };
   note("bridge started");
+  setTimeout(() => note("still running"), 3000);
 
   let latest = null;
   let attempts = 0;
@@ -33,32 +34,25 @@
     if (attempts++ < 20) setTimeout(connect, 250 * Math.min(attempts, 8));
   };
 
+  // Talk to this extension's background page (which holds the line to the app).
   function connect() {
     let port;
     try {
-      port = browser.runtime.connectNative(APP_NAME);
+      port = browser.runtime.connect({ name: "fold" });
     } catch (e) {
-      note("connectNative threw: " + e);
+      note("runtime.connect threw: " + e);
       retry();
       return;
     }
-    // Diagnostics: tell the app whether the in-page script (fold-page.js, MAIN world) is running.
-    const report = () => {
-      let ran = "unknown";
-      try { ran = window.wrappedJSObject.__webwrapperFold === true ? "yes" : "NO"; } catch (e) { ran = "error " + e; }
-      try { port.postMessage({ pageScriptRan: ran, url: location.href }); } catch (e) {}
-    };
-    report();
-    setTimeout(report, 500);
     port.onMessage.addListener((message) => {
       attempts = 0;
       publish(JSON.stringify(message));
     });
     port.onDisconnect.addListener(() => {
-      note("native port disconnected: " + (browser.runtime.lastError && browser.runtime.lastError.message));
+      note("background port disconnected");
       retry();
     });
-    note("connectNative returned a port");
+    note("connected to background");
   }
 
   connect();

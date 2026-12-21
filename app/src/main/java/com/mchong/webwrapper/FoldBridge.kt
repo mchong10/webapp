@@ -36,7 +36,10 @@ class FoldBridge {
     }
 
     private val ports = CopyOnWriteArrayList<WebExtension.Port>()
-    private var state: JSONObject = describe(null, Rect())
+    private var fold: FoldingFeature? = null
+    private var window = Rect()
+    private var angle: Float? = null
+    private var state: JSONObject = describe(null, Rect(), null)
 
     private val delegate = object : WebExtension.MessageDelegate {
         /** A page's script just connected: remember it and tell it the current state. */
@@ -78,7 +81,14 @@ class FoldBridge {
                     // The extension's background page reports its permissions here (diagnostics).
                     extension.setMessageDelegate(object : WebExtension.MessageDelegate {
                         override fun onConnect(port: WebExtension.Port) {
+                            // This connection is the app's reliable line to the extension's
+                            // background page, which forwards the fold state to every page.
+                            ports.add(port)
+                            port.postMessage(state)
                             port.setDelegate(object : WebExtension.PortDelegate {
+                                override fun onDisconnect(port: WebExtension.Port) {
+                                    ports.remove(port)
+                                }
                                 override fun onPortMessage(message: Any, port: WebExtension.Port) {
                                     val json = message as? JSONObject
                                     if (json?.has("content") == true) Diag.content = json.get("content").toString()
@@ -108,8 +118,19 @@ class FoldBridge {
 
     /** Call whenever the window's fold information changes. [window] is the window's size. */
     fun onLayoutInfo(info: WindowLayoutInfo, window: Rect) {
-        val fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
-        state = describe(fold, window)
+        fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+        this.window = window
+        publish()
+    }
+
+    /** Call with the hinge sensor's angle in degrees (0 = closed, 180 = flat). */
+    fun onAngle(degrees: Float) {
+        angle = degrees
+        publish()
+    }
+
+    private fun publish() {
+        state = describe(fold, window, angle)
         Diag.fold = "${state.optString("type")}/${state.optString("posture")}"
         Log.i(TAG, "Fold state -> $state (${ports.size} pages)")
         for (port in ports) {
@@ -123,6 +144,8 @@ class FoldBridge {
 
     private companion object {
         const val TAG = "FoldBridge"
+        const val HALF_FOLD_MIN = 80f
+        const val HALF_FOLD_MAX = 120f
         const val EXTENSION_URI = "resource://android/assets/fold/"
         const val EXTENSION_ID = "fold2@webwrapper"
         const val OLD_EXTENSION_ID = "fold@webwrapper"
@@ -133,12 +156,14 @@ class FoldBridge {
          * Builds the message sent to pages. The hinge is given as fractions (0..1) of the window
          * so the page can multiply by its own CSS-pixel size, whatever zoom or desktop mode.
          */
-        fun describe(fold: FoldingFeature?, window: Rect): JSONObject {
-            val halfOpened = fold?.state == FoldingFeature.State.HALF_OPENED
+        fun describe(fold: FoldingFeature?, window: Rect, angle: Float?): JSONObject {
+            // Half-folded = hinge angle between 80 and 120 degrees. Without the sensor, fall back
+            // to what Android's window manager says.
+            val halfOpened = if (angle != null) angle in HALF_FOLD_MIN..HALF_FOLD_MAX
+                else fold?.state == FoldingFeature.State.HALF_OPENED
             val horizontal = fold?.orientation == FoldingFeature.Orientation.HORIZONTAL
             val posture = when {
-                fold == null -> "none"
-                !halfOpened -> "flat"
+                !halfOpened -> if (fold == null && angle == null) "none" else "flat"
                 horizontal -> "tabletop" // hinge runs left-right: top half / bottom half
                 else -> "book"           // hinge runs top-bottom: left half / right half
             }
@@ -150,7 +175,8 @@ class FoldBridge {
                     horizontal -> "horizontal"
                     else -> "vertical"
                 })
-                .put("separating", fold?.isSeparating == true)
+                .put("angle", angle?.toDouble() ?: JSONObject.NULL)
+                .put("separating", fold?.isSeparating == true || (halfOpened && angle != null))
             if (fold != null && window.width() > 0 && window.height() > 0) {
                 val b = fold.bounds
                 json.put("hinge", JSONObject()

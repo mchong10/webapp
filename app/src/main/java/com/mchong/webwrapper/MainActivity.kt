@@ -164,9 +164,17 @@ class MainActivity : ComponentActivity() {
      * desktop mode, if either differs from what is showing. Does nothing otherwise, so returning
      * from the file picker never reloads the page.
      */
+    private val hingeAngle by lazy { HingeAngle(this) { foldBridge.onAngle(it) } }
+
     override fun onResume() {
         super.onResume()
+        hingeAngle.start()
         applySiteSettings()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        hingeAngle.stop()
     }
 
     private fun markEngineReady() {
