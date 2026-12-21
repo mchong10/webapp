@@ -84,7 +84,7 @@ class SettingsActivity : ComponentActivity() {
         fun render(extensions: String) {
             view.text = "Fold bridge: ${d.install}\nExtensions: $extensions\n" +
                 "Pages connected: ${d.connects}, last: ${d.lastUrl}\n" +
-                "In-page script running: ${d.pageScript}\nFold state: ${d.fold}"
+                "In-page script running: ${d.pageScript}\nFold state: ${d.fold}\nBackground: ${d.background}"
         }
         render("…")
         (application as WebWrapperApp).runtime.webExtensionController.list().accept({ list ->

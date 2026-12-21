@@ -31,6 +31,7 @@ class FoldBridge {
         @Volatile var lastUrl = "-"
         @Volatile var pageScript = "-"
         @Volatile var fold = "-"
+        @Volatile var background = "no report from the extension's background page"
     }
 
     private val ports = CopyOnWriteArrayList<WebExtension.Port>()
@@ -73,9 +74,22 @@ class FoldBridge {
             { extension ->
                 if (extension != null) {
                     session.webExtensionController.setMessageDelegate(extension, delegate, APP_NAME)
+                    // The extension's background page reports its permissions here (diagnostics).
+                    extension.setMessageDelegate(object : WebExtension.MessageDelegate {
+                        override fun onConnect(port: WebExtension.Port) {
+                            port.setDelegate(object : WebExtension.PortDelegate {
+                                override fun onPortMessage(message: Any, port: WebExtension.Port) {
+                                    Diag.background = message.toString()
+                                }
+                            })
+                        }
+                    }, "webwrapperBg")
                     Log.i(TAG, "Fold bridge ready")
                     Diag.install = "installed ${extension.id} v${extension.metaData?.version} " +
-                        "enabled=${extension.metaData?.enabled} flags=${extension.flags}"
+                        "enabled=${extension.metaData?.enabled} flags=${extension.flags} " +
+                        "origins=${extension.metaData?.requiredOrigins?.toList()} " +
+                        "perms=${extension.metaData?.requiredPermissions?.toList()} " +
+                        "disabledFlags=${extension.metaData?.disabledFlags}"
                 } else {
                     Diag.install = "ensureBuiltIn returned nothing"
                 }
