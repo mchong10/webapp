@@ -99,7 +99,7 @@ class FoldBridge {
                                 }
                                 override fun onPortMessage(message: Any, port: WebExtension.Port) {
                                     val json = message as? JSONObject
-                                    if (json?.has("content") == true) Diag.content = json.get("content").toString()
+                                    if (json?.has("content") == true) Diag.content = (json.get("content").toString() + "\n" + Diag.content.take(700))
                                     else Diag.background = message.toString()
                                 }
                             })

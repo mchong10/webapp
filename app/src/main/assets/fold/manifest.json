@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Fold bridge",
-  "version": "2.6",
+  "version": "2.7",
   "description": "Tells web pages about the foldable's hinge, because Firefox's engine has no fold API of its own.",
   "browser_specific_settings": {
     "gecko": { "id": "fold2@webwrapper" }

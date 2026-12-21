@@ -22,6 +22,11 @@
   const publish = (json) => {
     latest = json;
     window.dispatchEvent(new CustomEvent(STATE_EVENT, { detail: json }));
+    // Diagnostics: the page script sets data-device-posture on <html> when it receives the state.
+    setTimeout(() => {
+      const attr = document.documentElement && document.documentElement.getAttribute("data-device-posture");
+      note("got " + json.slice(0, 40) + " -> page <html> data-device-posture=" + attr);
+    }, 300);
   };
 
   window.addEventListener(REQUEST_EVENT, () => {
