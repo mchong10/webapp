@@ -139,8 +139,23 @@ class FoldBridge {
         publish()
     }
 
+    /** Called (on any thread) after every fold state change. */
+    var onStateChanged: (() -> Unit)? = null
+
+    /**
+     * In "tabletop" posture (half-open with the hinge running left-right) this is the hinge's
+     * top edge in window pixels: everything above it is the upright half of the screen. Null in
+     * any other posture.
+     */
+    fun tabletopTopPx(): Int? {
+        val f = fold ?: return null
+        if (state.optString("posture") != "tabletop") return null
+        return (f.bounds.top - window.top).takeIf { it > 0 }
+    }
+
     private fun publish() {
         state = describe(fold, window, angle)
+        onStateChanged?.invoke()
         Diag.lastState = state.toString()
         Diag.sentTo = ports.size
         Diag.fold = "${state.optString("type")}/${state.optString("posture")}"

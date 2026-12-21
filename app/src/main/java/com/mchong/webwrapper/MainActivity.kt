@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.widget.FrameLayout
 import android.widget.Toast
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -119,6 +120,7 @@ class MainActivity : ComponentActivity() {
         // Fold support for web pages. The first page loads once the extension is ready, with a
         // timeout so a problem there can never leave you on a blank screen.
         foldBridge.install(runtime, session) { markEngineReady() }
+        foldBridge.onStateChanged = { runOnUiThread { applyTabletop() } }
         handler.postDelayed({ markEngineReady() }, 4000)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -175,6 +177,21 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         super.onPause()
         hingeAngle.stop()
+    }
+
+    /**
+     * Tabletop mode, like Chromium browsers: while a video is fullscreen and the phone is
+     * half-open with a horizontal hinge, squeeze the page into the upright (top) half so the
+     * video sits above the hinge. The lower half stays black. Back to full size otherwise.
+     */
+    private fun applyTabletop() {
+        val top = if (isFullScreen) foldBridge.tabletopTopPx() else null
+        val params = geckoView.layoutParams as FrameLayout.LayoutParams
+        val bottom = if (top != null) (findViewById<View>(R.id.root).height - top).coerceAtLeast(0) else 0
+        if (params.bottomMargin != bottom) {
+            params.bottomMargin = bottom
+            geckoView.layoutParams = params
+        }
     }
 
     private fun markEngineReady() {
@@ -296,6 +313,7 @@ class MainActivity : ComponentActivity() {
         override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
             isFullScreen = fullScreen
             updateSystemBars()
+            applyTabletop()
             updateBackCallback()
         }
 
