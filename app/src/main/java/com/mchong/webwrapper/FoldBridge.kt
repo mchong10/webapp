@@ -31,6 +31,7 @@ class FoldBridge {
         @Volatile var lastUrl = "-"
         @Volatile var pageScript = "-"
         @Volatile var fold = "-"
+        @Volatile var content = "no message from any page script"
         @Volatile var background = "no report from the extension's background page"
     }
 
@@ -79,7 +80,9 @@ class FoldBridge {
                         override fun onConnect(port: WebExtension.Port) {
                             port.setDelegate(object : WebExtension.PortDelegate {
                                 override fun onPortMessage(message: Any, port: WebExtension.Port) {
-                                    Diag.background = message.toString()
+                                    val json = message as? JSONObject
+                                    if (json?.has("content") == true) Diag.content = json.get("content").toString()
+                                    else Diag.background = message.toString()
                                 }
                             })
                         }

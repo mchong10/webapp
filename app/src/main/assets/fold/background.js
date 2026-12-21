@@ -21,5 +21,9 @@
   try {
     const port = browser.runtime.connectNative("webwrapperBg");
     port.postMessage(info);
+    // Content scripts report here (they can't always reach the app themselves); pass it on.
+    browser.runtime.onMessage.addListener((msg, sender) => {
+      try { port.postMessage({ content: msg }); } catch (e) {}
+    });
   } catch (e) { /* nothing more we can do */ }
 })();

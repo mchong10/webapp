@@ -7,6 +7,14 @@
   const REQUEST_EVENT = "webwrapper-fold-request"; // page -> bridge: "send me the latest state again"
   const APP_NAME = "webwrapperFold";               // must match FoldBridge.APP_NAME in the Android code
 
+  // Diagnostics: tell the background page (which tells the app) what this script is doing.
+  const note = (what) => {
+    let page = "?";
+    try { page = window.wrappedJSObject.__webwrapperFold === true ? "page-script yes" : "page-script NO"; } catch (e) { page = "page-script error " + e; }
+    try { browser.runtime.sendMessage({ what, page, url: location.href }); } catch (e) {}
+  };
+  note("bridge started");
+
   let latest = null;
   let attempts = 0;
 
@@ -30,6 +38,7 @@
     try {
       port = browser.runtime.connectNative(APP_NAME);
     } catch (e) {
+      note("connectNative threw: " + e);
       retry();
       return;
     }
@@ -45,7 +54,11 @@
       attempts = 0;
       publish(JSON.stringify(message));
     });
-    port.onDisconnect.addListener(retry);
+    port.onDisconnect.addListener(() => {
+      note("native port disconnected: " + (browser.runtime.lastError && browser.runtime.lastError.message));
+      retry();
+    });
+    note("connectNative returned a port");
   }
 
   connect();
