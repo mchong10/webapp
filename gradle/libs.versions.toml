@@ -4,7 +4,7 @@
 agp = "9.5.3"
 kotlin = "2.5.0"
 # GeckoView from https://maven.mozilla.org/maven2/ (looked up 2026-12-20).
-geckoview = "162.0.20261214154921"
+geckoview = "162.0.20261218144139"
 androidxCore = "1.20.0"
 androidxActivity = "1.13.1"
 # Material 3 Expressive themes and widgets (stable since 1.14.0).
